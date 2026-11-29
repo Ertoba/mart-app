@@ -208,7 +208,8 @@ class _MyAppState extends State<MyApp> {
             defaultTransition: GetPlatform.isWeb ? Transition.fadeIn : Transition.topLevel,
             transitionDuration: const Duration(milliseconds: 700),
             builder: (BuildContext context, widget) {
-              return MediaQuery(data: MediaQuery.of(context).copyWith(textScaler: const TextScaler.linear(1)), child: Material(
+              // Inherit system text sizing, just like the Vendor/Courier apps.
+              return Material(
                 child: SafeArea(
                   top: false, bottom: GetPlatform.isAndroid,
                   child: Stack(children: [
@@ -228,7 +229,7 @@ class _MyAppState extends State<MyApp> {
                     const HomeStatusBarTintOverlay(),
                   ]),
                 ),
-              ));
+              );
             },
           );
         });

@@ -5,6 +5,7 @@ import 'package:sixam_mart/common/widgets/custom_image.dart';
 import 'package:sixam_mart/features/splash/controllers/splash_controller.dart';
 import 'package:sixam_mart/features/store/domain/models/store_banner_model.dart';
 import 'package:sixam_mart/helper/route_helper.dart';
+import 'package:sixam_mart/helper/image_cache_helper.dart';
 import 'package:sixam_mart/util/app_constants.dart';
 import 'package:url_launcher/url_launcher_string.dart';
 
@@ -30,7 +31,14 @@ class _StoreHeaderBannerState extends State<StoreHeaderBanner> {
       itemBuilder: (context, index, realIndex) => InkWell(
         onTap: () => _handleBannerTap(banners[index]),
         child: SizedBox.expand(
-          child: CustomImage(image: banners[index].imageFullUrl ?? '', fit: BoxFit.fill),
+          // Match the full painted header, not CustomImage's thumbnail fallback.
+          child: LayoutBuilder(builder: (context, constraints) {
+            return CustomImage(
+              image: banners[index].imageFullUrl ?? '', fit: BoxFit.fill,
+              cacheWidth: ImageCacheHelper.pixels(context, constraints.maxWidth),
+              cacheHeight: ImageCacheHelper.pixels(context, constraints.maxHeight),
+            );
+          }),
         ),
       ),
       options: CarouselOptions(

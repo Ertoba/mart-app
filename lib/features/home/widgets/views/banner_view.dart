@@ -8,6 +8,7 @@ import 'package:sixam_mart/common/models/module_model.dart';
 import 'package:sixam_mart/features/store/screens/store_screen.dart';
 import 'package:sixam_mart/features/store/domain/models/store_model.dart';
 import 'package:sixam_mart/helper/route_helper.dart';
+import 'package:sixam_mart/helper/image_cache_helper.dart';
 import 'package:sixam_mart/util/dimensions.dart';
 import 'package:sixam_mart/util/styles.dart';
 import 'package:sixam_mart/common/widgets/custom_image.dart';
@@ -92,10 +93,13 @@ class BannerView extends StatelessWidget {
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(Dimensions.radiusLarge),
                         child: GetBuilder<SplashController>(builder: (splashController) {
-                          return CustomImage(
-                            image: '${bannerList[index]}',
-                            fit: BoxFit.cover,
-                          );
+                          return LayoutBuilder(builder: (context, constraints) {
+                            return CustomImage(
+                              image: '${bannerList[index]}',
+                              fit: BoxFit.cover,
+                              cacheWidth: ImageCacheHelper.pixels(context, constraints.maxWidth),
+                            );
+                          });
                         }),
                       ),
                     ),

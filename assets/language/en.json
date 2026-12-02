@@ -2945,6 +2945,7 @@
   "rating_average": "Average",
   "rating_below": "Below",
   "rating_poor": "Poor",
+  "failed_to_load_reviews": "Could not load reviews. Please try again.",
   "select_your_suitable_time": "Select your suitable time to receive this services",
   "are_you_agree_with_this_booking_fail": "Are you agree with this booking fail?",
   "continue_with_booking_fail": "Continue with Booking Fail",

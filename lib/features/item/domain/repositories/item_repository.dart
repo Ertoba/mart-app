@@ -361,8 +361,11 @@ class ItemRepository implements ItemRepositoryInterface {
     )
         .toString();
     Response response = await apiClient.getData(uri);
-    if (response.statusCode == 200) {
+    if (ApiClient.isSuccessCode(response.statusCode) && response.body is Map<String, dynamic>) {
       itemReviewModel = ItemReviewModel.fromJson(response.body);
+      if (itemReviewModel.reviews == null) {
+        throw const FormatException('Missing item reviews');
+      }
     }
     return itemReviewModel;
   }

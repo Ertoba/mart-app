@@ -91,11 +91,11 @@ jobs:
           flutter test 2>&1 | tee flutter-test.txt
           echo ${PIPESTATUS[0]} > flutter-test.exit
           exit 0
-      - name: Android ARM64 debug build smoke test
+      - name: Android AAB-only debug build smoke test
         shell: bash
         run: |
           set +e
-          flutter build apk --debug --target-platform android-arm64 --no-pub 2>&1 | tee android-build.txt
+          flutter build appbundle --debug --no-pub 2>&1 | tee android-build.txt
           echo ${PIPESTATUS[0]} > android-build.exit
           exit 0
       - name: Summary

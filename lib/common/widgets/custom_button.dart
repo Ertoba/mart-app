@@ -29,7 +29,9 @@ class CustomButton extends StatelessWidget {
       backgroundColor: onPressed == null ? const Color(0xff93A2AE) : transparent
           ? Colors.transparent : color ?? Theme.of(context).primaryColor,
       minimumSize: Size(width != null ? width! : Dimensions.webMaxWidth, height != null ? height! : 50),
-      padding: EdgeInsets.zero,
+      // Wrap long translations inside the button and let scaled labels grow its
+      // height. The supplied height is a minimum, not a fixed text constraint.
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(radius),
         side: isBorder ? BorderSide(color: Theme.of(context).disabledColor.withValues(alpha: 0.5)) : BorderSide.none,
@@ -52,20 +54,21 @@ class CustomButton extends StatelessWidget {
         ),
           const SizedBox(width: Dimensions.paddingSizeSmall),
 
-          Text('loading'.tr, style: robotoMedium.copyWith(color: Colors.white)),
+          Flexible(child: Text('loading'.tr, textAlign: TextAlign.center,
+            style: robotoMedium.copyWith(color: Colors.white))),
         ]),
         ) : Row(mainAxisAlignment: MainAxisAlignment.center, children: [
           icon != null ? Padding(
-            padding: const EdgeInsets.only(right: Dimensions.paddingSizeExtraSmall),
-            child: Icon(icon, color: transparent ? Theme.of(context).primaryColor : Theme.of(context).cardColor),
+            padding: const EdgeInsetsDirectional.only(end: Dimensions.paddingSizeExtraSmall),
+            child: Icon(icon, color: iconColor ?? (transparent ? Theme.of(context).primaryColor : Theme.of(context).cardColor)),
           ) : const SizedBox(),
-          Text(buttonText, textAlign: TextAlign.center, style: (textStyle != null) ? textStyle : isBold ? robotoBold.copyWith(
+          Flexible(child: Text(buttonText, textAlign: TextAlign.center, style: (textStyle != null) ? textStyle : isBold ? robotoBold.copyWith(
             color: textColor ?? (transparent ? Theme.of(context).primaryColor : Colors.white),
             fontSize: fontSize ?? Dimensions.fontSizeLarge,
           ) : robotoRegular.copyWith(
             color: textColor ?? (transparent ? Theme.of(context).primaryColor : Colors.white),
             fontSize: fontSize ?? Dimensions.fontSizeLarge,
-          )),
+          ))),
         ]),
       ),
     )));

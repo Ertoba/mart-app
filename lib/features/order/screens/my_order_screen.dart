@@ -1036,8 +1036,8 @@ class _OrderActionButton extends StatelessWidget {
         : ('details'.tr, () => Get.toNamed(RouteHelper.getOrderDetailsRoute(orderModel.id)));
 
     return CustomButton(
-      height: 32,
-      width: 90,
+      height: 40,
+      width: 120,
       color: Theme.of(context).primaryColor,
       buttonText: label,
       onPressed: onTap,

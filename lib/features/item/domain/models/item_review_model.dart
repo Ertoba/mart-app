@@ -1,5 +1,6 @@
 import 'package:sixam_mart/api/response_parser.dart';
 import 'package:sixam_mart/common/models/pagination_model.dart';
+
 class ItemReviewModel {
   RatingSummary? ratingSummary;
   int? totalSize;
@@ -21,17 +22,23 @@ class ItemReviewModel {
         : null;
     // Paging arrives flat on the legacy format and nested under `pagination`
     // now. Property names are unchanged, so no caller needs an edit.
-    final PaginationModel _pg = PaginationModel.fromJson(json);
-    totalSize = _pg.totalSize;
-    limit = _pg.limit?.toString();
-    offset = _pg.offset?.toString();
+    final PaginationModel pagination = PaginationModel.fromJson(json);
+    totalSize = pagination.totalSize;
+    limit = pagination.limit?.toString();
+    offset = pagination.offset?.toString();
     // The list moved to `data` in the new API format. `listOf` checks the legacy
     // key first, so a backend still answering with `reviews` parses exactly as before
     // and only the new shape is newly understood.
-    final List<dynamic>? reviewEntries = ResponseParser.listOf(json, legacyKey: 'reviews');
+    final List<dynamic>? reviewEntries = ResponseParser.listOf(
+      json,
+      legacyKey: 'reviews',
+    );
     if (reviewEntries != null) {
       reviews = [];
       for (final dynamic v in reviewEntries) {
+        if (v is! Map<String, dynamic>) {
+          throw const FormatException('Invalid item review entry');
+        }
         reviews!.add(ItemReview.fromJson(v));
       }
     }
@@ -60,8 +67,8 @@ class RatingSummary {
   RatingSummary({this.avgRating, this.totalReviews, this.breakdown});
 
   RatingSummary.fromJson(Map<String, dynamic> json) {
-    avgRating = json['avg_rating']?.toDouble();
-    totalReviews = json['total_reviews'];
+    avgRating = _reviewNumber(json['avg_rating'])?.toDouble();
+    totalReviews = _reviewNumber(json['total_reviews'])?.toInt();
     if (json['breakdown'] != null) {
       breakdown = [];
       json['breakdown'].forEach((v) {
@@ -90,8 +97,8 @@ class RatingBreakdown {
 
   RatingBreakdown.fromJson(Map<String, dynamic> json) {
     label = json['label'];
-    star = json['star'];
-    count = json['count'];
+    star = _reviewNumber(json['star'])?.toInt();
+    count = _reviewNumber(json['count'])?.toInt();
   }
 
   Map<String, dynamic> toJson() {
@@ -109,7 +116,7 @@ class ItemReview {
   int? userId;
   String? comment;
   List<String>? attachment;
-  int? rating;
+  num? rating;
   int? orderId;
   String? createdAt;
   String? updatedAt;
@@ -155,7 +162,9 @@ class ItemReview {
         attachment!.add(v.toString());
       });
     }
-    rating = json['rating'];
+    // ReviewResource serializes this as a float; fractional ratings must not
+    // throw a type error before the controller can release its loader.
+    rating = _reviewNumber(json['rating']);
     orderId = json['order_id'];
     createdAt = json['created_at'];
     updatedAt = json['updated_at'];
@@ -196,6 +205,15 @@ class ItemReview {
     }
     return data;
   }
+}
+
+num? _reviewNumber(dynamic value) {
+  if (value == null) return null;
+  final num? number = value is num ? value : num.tryParse(value.toString());
+  if (number == null || !number.isFinite) {
+    throw const FormatException('Invalid review number');
+  }
+  return number;
 }
 
 class ReviewCustomer {

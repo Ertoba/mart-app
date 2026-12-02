@@ -19,6 +19,7 @@ import 'package:sixam_mart/features/item/domain/models/item_model.dart';
 import 'package:sixam_mart/features/item/domain/models/item_review_model.dart';
 import 'package:sixam_mart/features/item/domain/models/item_selection_preview.dart';
 import 'package:sixam_mart/features/item/widgets/details_web_view_widget.dart';
+import 'package:sixam_mart/features/item/widgets/item_review_feedback.dart';
 import 'package:sixam_mart/features/location/controllers/location_controller.dart';
 import 'package:sixam_mart/common/widgets/food_item_card.dart';
 import 'package:sixam_mart/features/item/widgets/item_media_carousel_new_widget.dart';
@@ -1547,23 +1548,6 @@ class _ReviewRatingSectionState extends State<_ReviewRatingSection> {
     }
   }
 
-  String _breakdownLabel(String? label) {
-    switch (label) {
-      case 'excellent':
-        return 'Excellent';
-      case 'good':
-        return 'good'.tr;
-      case 'average':
-        return 'average'.tr;
-      case 'below':
-        return 'Below';
-      case 'poor':
-        return 'Poor';
-      default:
-        return label ?? '';
-    }
-  }
-
   List<RatingBreakdown> _breakdownRows(RatingSummary? summary) {
     final List<RatingBreakdown> breakdown =
         summary?.breakdown ?? <RatingBreakdown>[];
@@ -1715,72 +1699,9 @@ class _ReviewRatingSectionState extends State<_ReviewRatingSection> {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                decoration: BoxDecoration(
-                  color: Theme.of(context).disabledColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(Dimensions.radiusLarge),
-                ),
-                padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    Container(
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).cardColor,
-                        borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
-                        border: Border.all(
-                          color: Theme.of(context).disabledColor.withValues(alpha: 0.2),
-                        ),
-                      ),
-                      height: 100,
-                      padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.center,
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Image.asset(Images.starFill, width: 18, height: 18),
-                              const SizedBox(
-                                width: Dimensions.paddingSizeExtraSmall,
-                              ),
-                              Text(
-                                avgRating.toStringAsFixed(1),
-                                style: robotoBold.copyWith(
-                                  fontSize: Dimensions.fontSizeOverLarge,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: Dimensions.paddingSizeExtraSmall),
-                          Text(
-                            '$totalReviews ${'reviews'.tr}',
-                            style: robotoRegular.copyWith(
-                              fontSize: Dimensions.fontSizeSmall,
-                              color: Theme.of(context).disabledColor,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: Dimensions.paddingSizeDefault),
-
-                    Expanded(
-                      child: Column(
-                        children: List.generate(breakdownRows.length, (index) {
-                          final RatingBreakdown breakdown = breakdownRows[index];
-                          final int count = breakdown.count ?? 0;
-                          return _RatingBreakdownRow(
-                            label: _breakdownLabel(breakdown.label),
-                            percent: totalReviews == 0 ? 0 : count / totalReviews,
-                            count: '$count',
-                          );
-                        }),
-                      ),
-                    ),
-                  ],
-                ),
+              ItemRatingSummary(
+                average: avgRating, totalReviews: totalReviews,
+                breakdown: breakdownRows,
               ),
               const SizedBox(height: Dimensions.paddingSizeDefault),
               const Divider(height: 1),
@@ -1811,7 +1732,7 @@ class _ReviewRatingSectionState extends State<_ReviewRatingSection> {
               ),
               const SizedBox(height: Dimensions.paddingSizeSmall),
 
-              if (itemReviewModel == null)
+              if (itemController.isItemReviewLoading)
                 const Padding(
                   padding: EdgeInsets.symmetric(
                     vertical: Dimensions.paddingSizeDefault,
@@ -1824,6 +1745,8 @@ class _ReviewRatingSectionState extends State<_ReviewRatingSection> {
                     ),
                   ),
                 )
+              else if (itemController.itemReviewLoadFailed || itemReviewModel == null)
+                ItemReviewLoadError(onRetry: _loadReviews)
               else if (reviews.isEmpty)
                 Text(
                   'no_review_found'.tr,
@@ -1848,51 +1771,6 @@ class _ReviewRatingSectionState extends State<_ReviewRatingSection> {
             ],
           );
         },
-      ),
-    );
-  }
-}
-
-class _RatingBreakdownRow extends StatelessWidget {
-  final String label;
-  final double percent;
-  final String count;
-  const _RatingBreakdownRow({
-    required this.label,
-    required this.percent,
-    required this.count,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 60,
-            child: Text(
-              label,
-              style: robotoMedium.copyWith(fontSize: Dimensions.fontSizeSmall, color: Theme.of(context).textTheme.bodyLarge!.color!.withValues(alpha: 0.7)),
-            ),
-          ),
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: percent,
-                minHeight: 4,
-                backgroundColor: Theme.of(context).disabledColor.withValues(alpha: 0.2),
-                valueColor: AlwaysStoppedAnimation<Color>(Theme.of(context).primaryColor),
-              ),
-            ),
-          ),
-          const SizedBox(width: Dimensions.paddingSizeSmall),
-          Text(
-            count,
-            style: robotoSemiBold.copyWith(fontSize: Dimensions.fontSizeSmall),
-          ),
-        ],
       ),
     );
   }

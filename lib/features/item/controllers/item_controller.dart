@@ -115,6 +115,10 @@ class ItemController extends GetxController implements GetxService {
   bool _isItemReviewLoading = false;
   bool get isItemReviewLoading => _isItemReviewLoading;
 
+  bool _itemReviewLoadFailed = false;
+  bool get itemReviewLoadFailed => _itemReviewLoadFailed;
+  int _itemReviewRequest = 0;
+
   int _productSelect = 0;
   int get productSelect => _productSelect;
 
@@ -863,6 +867,9 @@ class ItemController extends GetxController implements GetxService {
   }) async {
     _item = null;
     _itemReviewModel = null;
+    _itemReviewRequest++;
+    _isItemReviewLoading = false;
+    _itemReviewLoadFailed = false;
     _item = await itemServiceInterface.getItemDetails(itemId, isCampaign);
 
     if (_item != null) {
@@ -879,20 +886,33 @@ class ItemController extends GetxController implements GetxService {
     int offset = 1,
     bool reload = false,
   }) async {
+    final int request = ++_itemReviewRequest;
     if (reload) {
       _itemReviewModel = null;
     }
     _isItemReviewLoading = true;
+    _itemReviewLoadFailed = false;
     update();
 
-    ItemReviewModel? itemReviewModel = await itemServiceInterface
-        .getItemReviews(itemId: itemId, limit: limit, offset: offset);
-    if (itemReviewModel != null) {
-      _itemReviewModel = itemReviewModel;
+    try {
+      final ItemReviewModel? itemReviewModel = await itemServiceInterface
+          .getItemReviews(itemId: itemId, limit: limit, offset: offset)
+          .timeout(const Duration(seconds: 45));
+      // Navigating to a different item must not paint the previous response.
+      if (request != _itemReviewRequest) return;
+      if (itemReviewModel == null) {
+        _itemReviewLoadFailed = true;
+      } else {
+        _itemReviewModel = itemReviewModel;
+      }
+    } catch (_) {
+      if (request == _itemReviewRequest) _itemReviewLoadFailed = true;
+    } finally {
+      if (request == _itemReviewRequest) {
+        _isItemReviewLoading = false;
+        update();
+      }
     }
-
-    _isItemReviewLoading = false;
-    update();
   }
 
   void initData(Item? item, CartModel? cart) {

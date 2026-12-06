@@ -83,6 +83,11 @@ class ModuleHelper {
   static String moduleDisplayName(String moduleType, {String? moduleName}) {
     final String? name = moduleName ?? getModuleByType(moduleType)?.moduleName;
     if (name != null && name.trim().isNotEmpty) {
+      // Translate known generic labels, but preserve admin-authored module names.
+      final String key = name.trim().toLowerCase();
+      if (const <String>['food', 'grocery', 'shop', 'pharmacy'].contains(key)) {
+        return key.tr;
+      }
       return name;
     }
     return _fallbackModuleDisplayName(moduleType);
@@ -90,13 +95,13 @@ class ModuleHelper {
 
   static String _fallbackModuleDisplayName(String moduleType) {
     if (moduleType == AppConstants.food) {
-      return 'Food';
+      return 'food'.tr;
     } else if (moduleType == AppConstants.grocery) {
-      return 'Grocery';
+      return 'grocery'.tr;
     } else if (moduleType == AppConstants.ecommerce) {
-      return 'Shop';
+      return 'shop'.tr;
     } else if (moduleType == AppConstants.pharmacy) {
-      return 'Pharmacy';
+      return 'pharmacy'.tr;
     }
     return moduleType.isNotEmpty ? moduleType : 'Module';
   }

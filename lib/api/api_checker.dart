@@ -2,6 +2,7 @@ import 'package:sixam_mart/features/favourite/controllers/favourite_controller.d
 import 'package:sixam_mart/features/auth/controllers/auth_controller.dart';
 import 'package:sixam_mart/helper/route_helper.dart';
 import 'package:sixam_mart/helper/zone_error_handler.dart';
+import 'package:sixam_mart/helper/stock_error_message.dart';
 import 'package:sixam_mart/common/widgets/custom_snackbar.dart';
 import 'package:get/get.dart';
 
@@ -21,7 +22,10 @@ class ApiChecker {
       ZoneErrorHandler.sendToSetLocation(response.statusText);
     }else {
       if(response.statusText != 'The guest id field is required.') {
-        showCustomSnackBar(response.statusText, getXSnackBar: getXSnackBar);
+        showCustomSnackBar(
+          StockErrorMessage.localize(response.body, response.statusText) ?? response.statusText,
+          getXSnackBar: getXSnackBar,
+        );
       }
     }
   }

@@ -880,6 +880,25 @@ class ItemController extends GetxController implements GetxService {
     update();
   }
 
+  /// A rejected cart mutation can mean another customer reserved the last unit.
+  /// Refresh stock without resetting the user's variant/addon selections or
+  /// turning a failed add into an automatic second purchase attempt.
+  Future<void> refreshVisibleInventory(int itemId, {bool isCampaign = false}) async {
+    final Item? visibleItem = _item;
+    if (visibleItem == null || visibleItem.id != itemId) return;
+    try {
+      final Item? fresh = await itemServiceInterface
+          .getItemDetails(itemId, isCampaign)
+          .timeout(const Duration(seconds: 12));
+      if (!identical(_item, visibleItem) || fresh == null || fresh.id != itemId) return;
+      visibleItem.stock = fresh.stock;
+      visibleItem.variations = fresh.variations;
+      update();
+    } catch (_) {
+      // Unknown connectivity never becomes "in stock" or a zero-stock guess.
+    }
+  }
+
   Future<void> getItemReviews({
     required int itemId,
     int limit = 100,

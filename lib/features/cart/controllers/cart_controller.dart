@@ -495,21 +495,26 @@ class CartController extends GetxController implements GetxService {
   }
 
   Future<bool> addToCartOnline(OnlineCart cart, {int? storeId}) async {
+    if (_isLoading) return false;
     _isLoading = true;
-    bool success = false;
     update();
-    List<OnlineCartModel>? onlineCartList = await cartServiceInterface.addToCartOnline(cart, storeId: storeId);
-    if(onlineCartList != null) {
-      _cartList = [];
-      _cartList.addAll(cartServiceInterface.formatOnlineCartToLocalCart(onlineCartModel: onlineCartList));
+    try {
+      final List<OnlineCartModel>? onlineCartList = await cartServiceInterface.addToCartOnline(cart, storeId: storeId);
+      if (onlineCartList == null) {
+        final int? itemId = cart.itemId ?? cart.itemCampaignId;
+        if (itemId != null && Get.isRegistered<ItemController>()) {
+          unawaited(Get.find<ItemController>().refreshVisibleInventory(itemId, isCampaign: cart.itemCampaignId != null));
+        }
+        return false;
+      }
+      _cartList = cartServiceInterface.formatOnlineCartToLocalCart(onlineCartModel: onlineCartList);
       calculationCart();
-      success = true;
       await getAllCarts(notify: false);
+      return true;
+    } finally {
+      _isLoading = false;
+      update();
     }
-    _isLoading = false;
-    update();
-
-    return success;
   }
 
   Future<bool> updateCartOnline(OnlineCart cart, {int? storeId}) async {

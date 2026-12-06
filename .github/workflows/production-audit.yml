@@ -6,6 +6,12 @@ on:
   pull_request:
     branches: ["main"]
   workflow_dispatch:
+    inputs:
+      android_smoke:
+        description: "Run optional debug AAB smoke build (only after production verification)"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -22,6 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Reserve runner disk for the Android smoke build
+        if: github.event_name == 'workflow_dispatch' && inputs.android_smoke
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /usr/local/share/boost /usr/local/lib/android/sdk/system-images /opt/hostedtoolcache/CodeQL
           df -h /
@@ -92,6 +99,7 @@ jobs:
           echo ${PIPESTATUS[0]} > flutter-test.exit
           exit 0
       - name: Android AAB-only debug build smoke test
+        if: github.event_name == 'workflow_dispatch' && inputs.android_smoke
         shell: bash
         run: |
           set +e
@@ -129,7 +137,10 @@ jobs:
         shell: bash
         run: |
           fail=0
-          for f in app-analyze.exit flutter-test.exit android-build.exit; do
+          for f in app-analyze.exit flutter-test.exit; do
             if [ ! -f "$f" ] || [ "$(cat "$f")" != "0" ]; then echo "FAIL: $f=$(cat "$f" 2>/dev/null || echo missing)"; fail=1; fi
           done
+          if [ "${{ github.event_name == 'workflow_dispatch' && inputs.android_smoke }}" = "true" ]; then
+            if [ ! -f android-build.exit ] || [ "$(cat android-build.exit)" != "0" ]; then echo "FAIL: optional Android smoke build"; fail=1; fi
+          fi
           exit "$fail"

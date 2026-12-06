@@ -63,6 +63,7 @@ class CouponCardWidget extends StatelessWidget {
                 Text(
                   coupon.couponType == 'free_delivery' ? 'free_delivery'.tr : '${coupon.discount}${coupon.discountType == 'percent' ? '%' : Get.find<SplashController>().configModel!.currencySymbol} ${'off'.tr}',
                   textDirection: coupon.couponType == 'free_delivery' ? null : TextDirection.ltr,
+                  textAlign: TextAlign.center,
                   style: robotoBold.copyWith(fontSize: Dimensions.fontSizeDefault),
                 ),
                 const SizedBox(height: Dimensions.paddingSizeExtraSmall),
@@ -70,11 +71,13 @@ class CouponCardWidget extends StatelessWidget {
                 coupon.store == null ?  Flexible(child: Text(
                   coupon.couponType == 'store_wise' ? '${'on'.tr} ${coupon.data}' : (Get.find<SplashController>().module?.moduleName == 'Rental' || ModuleHelper.isBookingModule()) ? "on_all_provider".tr : 'on_all_store'.tr,
                   style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeExtraSmall),
+                  textAlign: TextAlign.center,
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                 )) : Row( mainAxisAlignment: MainAxisAlignment.center, children: [
                   Flexible(child: Text(
                     coupon.couponType == 'store_wise' ? '${'on'.tr} ${coupon.data}' : coupon.couponType == 'default' ? '${coupon.store!.name}' : '',
                     style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeExtraSmall),
+                    textAlign: TextAlign.center,
                     maxLines: 1, overflow: TextOverflow.ellipsis,
                   )),
                   const SizedBox(width: 4),

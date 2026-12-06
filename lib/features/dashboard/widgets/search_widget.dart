@@ -48,7 +48,7 @@ class SearchNewWidget extends StatelessWidget {
                     children: [
                       // Fixed "Search for" prefix.
                       Text(
-                        '${newHomeController.searchTitle} ',
+                        '${newHomeController.searchTitle == 'Search for' ? 'search_for'.tr : newHomeController.searchTitle.tr} ',
                         style: robotoRegular.copyWith(fontSize: Dimensions.fontSizeDefault, color: Theme.of(context).disabledColor),
                       ),
 
@@ -79,7 +79,7 @@ class SearchNewWidget extends StatelessWidget {
                               return SlideTransition(position: position, child: child);
                             },
                             child: Text(
-                              newHomeController.currentWord.isNotEmpty ? "'${newHomeController.currentWord}'" : '',
+                              newHomeController.currentWord,
                               key: ValueKey<String>(newHomeController.currentWord),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,

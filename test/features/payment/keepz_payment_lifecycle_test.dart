@@ -1,11 +1,46 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sixam_mart/features/checkout/domain/models/payment_model.dart';
+import 'package:sixam_mart/features/dashboard/widgets/payment_incomplete_bottomsheet.dart';
 import 'package:sixam_mart/features/payment/domain/models/keepz_payment_intent.dart';
 import 'package:sixam_mart/features/payment/services/keepz_order_payment_service.dart';
 import 'package:sixam_mart/features/payment/services/keepz_payment_lifecycle.dart';
 
 void main() {
+  testWidgets('a dismissed Keepz order leaves other reminders available', (
+    _,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'dismissed_keepz_payment_order.1001': true,
+      'dismissed_keepz_payment_order.1002': true,
+    });
+    final preferences = await SharedPreferences.getInstance();
+    Get.put(preferences);
+    addTearDown(() => Get.delete<SharedPreferences>(force: true));
+
+    expect(
+      PaymentIncompleteBottomSheet.wasDismissed(
+        PaymentModel(orderID: '1001', paymentMethod: 'keepz'),
+      ),
+      isTrue,
+    );
+    expect(
+      PaymentIncompleteBottomSheet.wasDismissed(
+        PaymentModel(orderID: '1002', paymentMethod: 'keepz'),
+      ),
+      isTrue,
+    );
+    expect(
+      PaymentIncompleteBottomSheet.wasDismissed(
+        PaymentModel(orderID: '1003', paymentMethod: 'keepz'),
+      ),
+      isFalse,
+    );
+  });
+
   test('localized cancellation conflict is shown as pending', () {
     const message = 'გაუქმების მოთხოვნა მიღებულია.';
     final result = KeepzOrderPaymentService.decodeAction(

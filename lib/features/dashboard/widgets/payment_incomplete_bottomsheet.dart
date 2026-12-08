@@ -20,11 +20,11 @@ class PaymentIncompleteBottomSheet extends StatefulWidget {
   final bool fromHome;
   const PaymentIncompleteBottomSheet({super.key, required this.paymentModel, this.fromHome = false});
 
-  static const String _dismissedKeepzOrder = 'dismissed_keepz_payment_order';
+  static const String _dismissedKeepzOrder = 'dismissed_keepz_payment_order.';
 
   static bool wasDismissed(PaymentModel payment) =>
       payment.paymentMethod == 'keepz' && payment.orderID != null &&
-      Get.find<SharedPreferences>().getString(_dismissedKeepzOrder) == payment.orderID;
+      (Get.find<SharedPreferences>().getBool('$_dismissedKeepzOrder${payment.orderID}') ?? false);
 
   @override
   State<PaymentIncompleteBottomSheet> createState() => _PaymentIncompleteBottomSheetState();
@@ -78,9 +78,9 @@ class _PaymentIncompleteBottomSheetState extends State<PaymentIncompleteBottomSh
 
   void _dismiss() {
     if (widget.fromHome && widget.paymentModel.paymentMethod == 'keepz' && widget.paymentModel.orderID != null) {
-      Get.find<SharedPreferences>().setString(
-        PaymentIncompleteBottomSheet._dismissedKeepzOrder,
-        widget.paymentModel.orderID!,
+      Get.find<SharedPreferences>().setBool(
+        '${PaymentIncompleteBottomSheet._dismissedKeepzOrder}${widget.paymentModel.orderID}',
+        true,
       );
     }
     Get.find<SplashController>().togglePaymentIncompleteBottomSheet(false);

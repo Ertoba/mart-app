@@ -269,6 +269,7 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
           await KeepzOrderPaymentService.prepareRetry(
             orderId: widget.orderModel.id.toString(),
             guestId: widget.guestId,
+            resumeActive: option.flow == 'hosted',
           );
       if (preparation.isPaid) {
         if (mounted) {
@@ -621,6 +622,7 @@ class _KeepzNativePaymentScreenState extends State<KeepzNativePaymentScreen>
           await KeepzOrderPaymentService.prepareRetry(
             orderId: widget.orderModel.id.toString(),
             guestId: widget.guestId,
+            resumeActive: flow == 'hosted',
           );
       if (preparation.isPaid) {
         await _closePreparingBottomSheet();

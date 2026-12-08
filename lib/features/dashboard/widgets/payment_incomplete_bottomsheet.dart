@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sixam_mart/common/widgets/custom_button.dart';
 import 'package:sixam_mart/common/widgets/custom_snackbar.dart';
 import 'package:sixam_mart/features/checkout/domain/models/payment_model.dart';
@@ -7,6 +8,7 @@ import 'package:sixam_mart/features/checkout/controllers/checkout_controller.dar
 import 'package:sixam_mart/features/rental_module/rental_order/controllers/taxi_order_controller.dart';
 import 'package:sixam_mart/features/checkout/widgets/payment_method_bottom_sheet.dart';
 import 'package:sixam_mart/features/order/controllers/order_controller.dart';
+import 'package:sixam_mart/features/payment/services/keepz_order_payment_service.dart';
 import 'package:sixam_mart/features/splash/controllers/splash_controller.dart';
 import 'package:sixam_mart/helper/price_converter.dart';
 import 'package:sixam_mart/helper/responsive_helper.dart';
@@ -18,21 +20,71 @@ class PaymentIncompleteBottomSheet extends StatefulWidget {
   final bool fromHome;
   const PaymentIncompleteBottomSheet({super.key, required this.paymentModel, this.fromHome = false});
 
+  static const String _dismissedKeepzOrder = 'dismissed_keepz_payment_order';
+
+  static bool wasDismissed(PaymentModel payment) =>
+      payment.paymentMethod == 'keepz' && payment.orderID != null &&
+      Get.find<SharedPreferences>().getString(_dismissedKeepzOrder) == payment.orderID;
+
   @override
   State<PaymentIncompleteBottomSheet> createState() => _PaymentIncompleteBottomSheetState();
 }
 
 class _PaymentIncompleteBottomSheetState extends State<PaymentIncompleteBottomSheet> {
   bool _dontShowAgain = false;
+  bool _keepzActionInProgress = false;
 
-  void _switchToCash(OrderController orderController) {
+  Future<void> _switchToCash() async {
     // The same call the "pay now" sheet makes for cash, so it closes this sheet and
     // keeps the trip and mart split in one place. The copy that used to live here
     // force-unwrapped the optional loyalty config and threw before it could close
     // anything, leaving the sheet over a switch that had already gone through.
     final CheckoutController checkoutController = Get.find<CheckoutController>();
     checkoutController.setPaymentMethod(0, isUpdate: false);
-    checkoutController.paymentAfterDigitalCancel(orderController.paymentModel!, widget.fromHome);
+    if (widget.paymentModel.paymentMethod != 'keepz') {
+      await checkoutController.paymentAfterDigitalCancel(widget.paymentModel, widget.fromHome);
+      return;
+    }
+    if (_keepzActionInProgress) return;
+    setState(() => _keepzActionInProgress = true);
+    try {
+      await checkoutController.paymentAfterDigitalCancel(widget.paymentModel, widget.fromHome);
+    } finally {
+      if (mounted) setState(() => _keepzActionInProgress = false);
+    }
+  }
+
+  Future<void> _cancelKeepzOrder() async {
+    final String? orderId = widget.paymentModel.orderID;
+    if (orderId == null || _keepzActionInProgress) return;
+    setState(() => _keepzActionInProgress = true);
+    final KeepzOrderActionResult result;
+    try {
+      result = await KeepzOrderPaymentService.requestCancellation(
+        orderId: orderId,
+        guestId: widget.paymentModel.guestId ?? '',
+      );
+    } finally {
+      if (mounted) setState(() => _keepzActionInProgress = false);
+    }
+    if (!mounted) return;
+    if (result.isSuccess) {
+      Get.offAllNamed(RouteHelper.getInitialRoute());
+      return;
+    }
+    if (result.isCancellationPending || result.isPaid) _dismiss();
+    showCustomSnackBar(result.message, isError: !result.isCancellationPending && !result.isPaid);
+  }
+
+  void _dismiss() {
+    if (widget.fromHome && widget.paymentModel.paymentMethod == 'keepz' && widget.paymentModel.orderID != null) {
+      Get.find<SharedPreferences>().setString(
+        PaymentIncompleteBottomSheet._dismissedKeepzOrder,
+        widget.paymentModel.orderID!,
+      );
+    }
+    Get.find<SplashController>().togglePaymentIncompleteBottomSheet(false);
+    Get.back();
   }
 
   @override
@@ -148,7 +200,7 @@ class _PaymentIncompleteBottomSheetState extends State<PaymentIncompleteBottomSh
               SizedBox(height: GetPlatform.isWeb ? Dimensions.paddingSizeLarge : 0),
 
               GetBuilder<OrderController>(builder: (orderController) {
-                return !orderController.isLoading ? Column(children: [
+                return !orderController.isLoading && !_keepzActionInProgress ? Column(children: [
 
                   CustomButton(
                     buttonText: 'pay_now'.tr,
@@ -189,11 +241,11 @@ class _PaymentIncompleteBottomSheetState extends State<PaymentIncompleteBottomSh
                         // A rental trip settles through `rental/user/trip/payment`, and it
                         // has no order amount to check against the cash limit below.
                         if(CheckoutController.isTripPayment(orderController.paymentModel)) {
-                          _switchToCash(orderController);
+                          _switchToCash();
                           return;
                         }
                         if((((orderController.paymentModel?.maxCodOrderAmount != null && orderController.paymentModel!.orderAmount! < orderController.paymentModel!.maxCodOrderAmount!) || orderController.paymentModel!.maxCodOrderAmount == null || orderController.paymentModel!.maxCodOrderAmount == 0) && orderController.paymentModel!.orderType != 'parcel') || orderController.paymentModel!.orderType == 'parcel'){
-                          _switchToCash(orderController);
+                          _switchToCash();
                         }else{
                           if(Get.isDialogOpen!) {
                             Get.back();
@@ -220,6 +272,10 @@ class _PaymentIncompleteBottomSheetState extends State<PaymentIncompleteBottomSh
 
                   TextButton(
                     onPressed: () {
+                      if (widget.paymentModel.paymentMethod == 'keepz') {
+                        _cancelKeepzOrder();
+                        return;
+                      }
                       Get.find<SplashController>().togglePaymentIncompleteBottomSheet(false);
                       // Same split as the cash button above: `cancelOrder` posts to
                       // the mart order endpoint, so a trip has to go to
@@ -254,10 +310,7 @@ class _PaymentIncompleteBottomSheetState extends State<PaymentIncompleteBottomSh
             top: 0,
             right: 0,
             child: InkWell(
-              onTap: () {
-                Get.find<SplashController>().togglePaymentIncompleteBottomSheet(false);
-                Get.back();
-              },
+              onTap: _dismiss,
               hoverColor: Colors.transparent,
               child: Container(
                 height: 30, width: 30,

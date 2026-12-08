@@ -145,7 +145,8 @@ class DashboardScreenState extends State<DashboardScreen> {
       Get.find<SplashController>().getPaymentIncompleteSheetStatus();
       if((Get.find<SplashController>().showPaymentIncompleteBottomSheet && !GetPlatform.isWeb) || (GetPlatform.isWeb && !Get.find<SplashController>().getPaymentIncompleteSheetStatus())) {
         Get.find<OrderController>().getPaymentFailedDetails(null).then((paymentModel) {
-          if (paymentModel != null) {
+          if (mounted && paymentModel != null &&
+              !PaymentIncompleteBottomSheet.wasDismissed(paymentModel)) {
             if(ResponsiveHelper.isDesktop(Get.context)) {
               Get.dialog(Center(child: PaymentIncompleteBottomSheet(paymentModel: paymentModel, fromHome: true)));
             } else {

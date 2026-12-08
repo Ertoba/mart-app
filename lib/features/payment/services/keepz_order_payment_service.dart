@@ -8,21 +8,24 @@ class KeepzOrderActionResult {
 
   const KeepzOrderActionResult({required this.state, required this.message});
 
-  bool get isReady => state == 'ready';
+  bool get isReady => state == 'ready' || state == 'active';
   bool get isPaid => state == 'paid';
   bool get isSuccess => state == 'success';
+  bool get isCancellationPending => state == 'cancellation_pending';
 }
 
 class KeepzOrderPaymentService {
   static Future<KeepzOrderActionResult> prepareRetry({
     required String orderId,
     required String guestId,
+    required bool resumeActive,
   }) async {
     return _postAction(
       orderId: orderId,
       guestId: guestId,
       action: 'prepare-retry',
       successState: 'ready',
+      resumeActive: resumeActive,
       fallbackMessage:
           'წინა გადახდის სტატუსი უსაფრთხოდ ვერ დადასტურდა. სცადე მოგვიანებით.',
     );
@@ -64,17 +67,43 @@ class KeepzOrderPaymentService {
     return response.statusCode == 200;
   }
 
+  static Future<KeepzOrderActionResult> requestCancellation({
+    required String orderId,
+    required String guestId,
+  }) async {
+    final response = await Get.find<ApiClient>().postData(
+      AppConstants.orderCancelUri,
+      <String, String>{
+        '_method': 'put',
+        'order_id': orderId,
+        'reason': 'Digital payment issue',
+        if (guestId.isNotEmpty) 'guest_id': guestId,
+      },
+      handleError: false,
+    );
+    return decodeAction(
+      statusCode: response.statusCode,
+      payload: response.body,
+      successState: 'success',
+      fallbackMessage: 'something_went_wrong'.tr,
+    );
+  }
+
   static Future<KeepzOrderActionResult> _postAction({
     required String orderId,
     required String guestId,
     required String action,
     required String successState,
     required String fallbackMessage,
+    bool resumeActive = false,
   }) async {
     final ApiClient apiClient = Get.find<ApiClient>();
     final Map<String, String> body = <String, String>{};
     if (guestId.isNotEmpty) {
       body['guest_id'] = guestId;
+    }
+    if (resumeActive) {
+      body['resume_active'] = '1';
     }
 
     final response = await apiClient.postData(
@@ -82,33 +111,51 @@ class KeepzOrderPaymentService {
       body,
       handleError: false,
     );
-    final dynamic payload = response.body;
-    final String state = payload is Map
-        ? payload['state']?.toString().toLowerCase() ?? ''
+    return decodeAction(
+      statusCode: response.statusCode,
+      payload: response.body,
+      successState: successState,
+      fallbackMessage: fallbackMessage,
+    );
+  }
+
+  static KeepzOrderActionResult decodeAction({
+    required int? statusCode,
+    required dynamic payload,
+    required String successState,
+    required String fallbackMessage,
+  }) {
+    final dynamic content = payload is Map && payload['content'] is Map
+        ? payload['content']
+        : payload;
+    final String state = content is Map
+        ? content['state']?.toString().toLowerCase() ?? ''
         : '';
-    final String paymentStatus = payload is Map
-        ? payload['payment_status']?.toString().toLowerCase() ?? ''
+    final String paymentStatus = content is Map
+        ? content['payment_status']?.toString().toLowerCase() ?? ''
         : '';
     final String errorCode = _errorCode(payload);
 
     if (state == 'paid' ||
         paymentStatus == 'paid' ||
         errorCode == 'order_already_paid') {
-      return const KeepzOrderActionResult(
+      return KeepzOrderActionResult(
         state: 'paid',
-        message: 'შეკვეთა უკვე გადახდილია.',
+        message: _message(payload, 'შეკვეთა უკვე გადახდილია.'),
       );
     }
 
-    if (response.statusCode == 200) {
+    if (statusCode == 200) {
       return KeepzOrderActionResult(
-        state: successState,
+        state: state.isNotEmpty ? state : successState,
         message: _message(payload, ''),
       );
     }
 
     return KeepzOrderActionResult(
-      state: state.isNotEmpty ? state : 'blocked',
+      state: errorCode == 'payment_cancellation_pending'
+          ? 'cancellation_pending'
+          : (state.isNotEmpty ? state : 'blocked'),
       message: _message(payload, fallbackMessage),
     );
   }
@@ -126,10 +173,6 @@ class KeepzOrderPaymentService {
 
   static String _message(dynamic payload, String fallback) {
     if (payload is Map) {
-      final String direct = payload['message']?.toString() ?? '';
-      if (direct.isNotEmpty) {
-        return direct;
-      }
       final dynamic errors = payload['errors'];
       if (errors is List && errors.isNotEmpty && errors.first is Map) {
         final String errorMessage =
@@ -137,6 +180,10 @@ class KeepzOrderPaymentService {
         if (errorMessage.isNotEmpty) {
           return errorMessage;
         }
+      }
+      final String direct = payload['message']?.toString() ?? '';
+      if (direct.isNotEmpty && payload['identical_code'] != 'already_exists_409') {
+        return direct;
       }
     }
     return fallback;

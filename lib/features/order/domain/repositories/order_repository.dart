@@ -44,7 +44,14 @@ class OrderRepository implements OrderRepositoryInterface {
   @override
   Future<PaymentModel?> getPaymentFailedDetails(String? orderID) async {
     PaymentModel? paymentModel;
-    Response response = await apiClient.getData('${AppConstants.paymentFailedDetailsUri}${orderID != null ? '?order_id=$orderID' : ''}${AuthHelper.isGuestLoggedIn() ? '&guest_id=${AuthHelper.getGuestId()}' : ''}');
+    final Map<String, String> parameters = {
+      'order_id': ?orderID,
+      if (AuthHelper.isGuestLoggedIn()) 'guest_id': AuthHelper.getGuestId(),
+    };
+    final Uri uri = Uri.parse(AppConstants.paymentFailedDetailsUri).replace(
+      queryParameters: parameters.isEmpty ? null : parameters,
+    );
+    Response response = await apiClient.getData(uri.toString());
     if (response.statusCode == 200) {
       try {
         final PaymentModel parsed = PaymentModel.fromJson(response.body);

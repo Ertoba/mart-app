@@ -2,9 +2,40 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sixam_mart/features/payment/domain/models/keepz_payment_intent.dart';
+import 'package:sixam_mart/features/payment/services/keepz_order_payment_service.dart';
 import 'package:sixam_mart/features/payment/services/keepz_payment_lifecycle.dart';
 
 void main() {
+  test('localized cancellation conflict is shown as pending', () {
+    const message = 'გაუქმების მოთხოვნა მიღებულია.';
+    final result = KeepzOrderPaymentService.decodeAction(
+      statusCode: 409,
+      payload: {
+        'identical_code': 'already_exists_409',
+        'message': 'Already exists',
+        'errors': [
+          {'code': 'payment_cancellation_pending', 'message': message},
+        ],
+      },
+      successState: 'success',
+      fallbackMessage: 'Try again',
+    );
+    expect(result.isCancellationPending, isTrue);
+    expect(result.isSuccess, isFalse);
+    expect(result.message, message);
+  });
+
+  test('active hosted payment can be resumed in the sheet', () {
+    final result = KeepzOrderPaymentService.decodeAction(
+      statusCode: 200,
+      payload: {'state': 'active', 'order_id': 1001},
+      successState: 'ready',
+      fallbackMessage: 'Try again',
+    );
+    expect(result.isReady, isTrue);
+    expect(result.isPaid, isFalse);
+  });
+
   test(
     'hosted checkout stays embedded even when bank handoff is preferred',
     () {

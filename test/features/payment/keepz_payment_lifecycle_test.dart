@@ -10,6 +10,17 @@ import 'package:sixam_mart/features/payment/services/keepz_order_payment_service
 import 'package:sixam_mart/features/payment/services/keepz_payment_lifecycle.dart';
 
 void main() {
+  test('only a verified order failure is kept in the opt-in payment sheet', () {
+    int recoveries = 0;
+    void recover() { recoveries++; }
+    for (final status in <String?>[null, 'success', 'cancel', 'superseded']) {
+      expect(KeepzPaymentLifecycle.keepFailureInSheet(status, recover), isFalse);
+    }
+    expect(KeepzPaymentLifecycle.keepFailureInSheet('fail', null), isFalse);
+    expect(KeepzPaymentLifecycle.keepFailureInSheet('fail', recover), isTrue);
+    expect(recoveries, 1);
+  });
+
   testWidgets('a dismissed Keepz order leaves other reminders available', (
     _,
   ) async {

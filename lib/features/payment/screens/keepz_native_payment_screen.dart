@@ -234,6 +234,8 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
   bool _isLoading = true;
   bool _awaitingExternalPayment = false;
   bool _checkingStatus = false;
+  bool _startingAttempt = false;
+  bool _replaceVerifiedFailure = false;
 
   KeepzPaymentOption get _selectedOption =>
       KeepzPaymentOption.fromKey(widget.keepzMethodKey) ??
@@ -262,6 +264,11 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
   }
 
   Future<void> _startSelectedPayment() async {
+    if (!mounted || _startingAttempt || _checkingStatus) {
+      return;
+    }
+    _startingAttempt = true;
+    final bool replaceFailedAttempt = _replaceVerifiedFailure;
     final KeepzPaymentOption option = _selectedOption;
 
     try {
@@ -269,7 +276,7 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
           await KeepzOrderPaymentService.prepareRetry(
             orderId: widget.orderModel.id.toString(),
             guestId: widget.guestId,
-            resumeActive: option.flow == 'hosted',
+            resumeActive: !replaceFailedAttempt && option.flow == 'hosted',
           );
       if (preparation.isPaid) {
         if (mounted) {
@@ -277,7 +284,11 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
         }
         return;
       }
-      if (!preparation.isReady) {
+      if (!mounted) {
+        return;
+      }
+      if (!preparation.isReady ||
+          (replaceFailedAttempt && preparation.state != 'ready')) {
         throw preparation.message;
       }
 
@@ -286,6 +297,10 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
         provider: option.provider,
       );
 
+      if (!mounted) {
+        return;
+      }
+      _replaceVerifiedFailure = false;
       final bool shouldTryExternal = intent.shouldOpenBankApp(
         externalFirst: option.externalFirst,
       );
@@ -315,7 +330,23 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
           _statusMessage = _readableError(error);
         });
       }
+    } finally {
+      _startingAttempt = false;
     }
+  }
+
+  void _showVerifiedFailure() {
+    if (!mounted) {
+      return;
+    }
+    setState(() {
+      _hostedUrl = null;
+      _replaceVerifiedFailure = true;
+      _awaitingExternalPayment = false;
+      _checkingStatus = false;
+      _isLoading = false;
+      _statusMessage = 'გადახდა ვერ შესრულდა. შეგიძლია იმავე შეკვეთაზე ხელახლა სცადო.';
+    });
   }
 
   Future<KeepzPaymentIntent> _fetchIntent({
@@ -394,7 +425,7 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
   }
 
   Future<void> _resolveExternalPayment() async {
-    if (_checkingStatus) {
+    if (_checkingStatus || _startingAttempt) {
       return;
     }
 
@@ -412,6 +443,9 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
       return;
     }
 
+    if (KeepzPaymentLifecycle.keepFailureInSheet(status, _showVerifiedFailure)) {
+      return;
+    }
     if (status != null) {
       Navigator.of(context).pop(status);
       return;
@@ -481,6 +515,7 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
           ? _KeepzWebViewSheet(
               key: const ValueKey<String>('keepz-webview'),
               initialUrl: _hostedUrl!,
+              onVerifiedFailure: _showVerifiedFailure,
               resolvePaymentStatus: () =>
                   KeepzPaymentLauncher._readClosedOrderPaymentStatus(
                     orderId: widget.orderModel.id.toString(),
@@ -493,6 +528,9 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
               isLoading: _isLoading || _checkingStatus,
               statusMessage: _statusMessage,
               onRetry: () {
+                if (_startingAttempt || _checkingStatus) {
+                  return;
+                }
                 setState(() {
                   _isLoading = true;
                   _statusMessage = null;
@@ -1336,11 +1374,13 @@ class _KeepzLoadingSheet extends StatelessWidget {
 class _KeepzWebViewSheet extends StatefulWidget {
   final String initialUrl;
   final Future<String?> Function()? resolvePaymentStatus;
+  final VoidCallback? onVerifiedFailure;
 
   const _KeepzWebViewSheet({
     super.key,
     required this.initialUrl,
     this.resolvePaymentStatus,
+    this.onVerifiedFailure,
   });
 
   @override
@@ -1693,12 +1733,20 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
   }
 
   Future<void> _retryPageLoad() async {
-    if (mounted) {
-      setState(() {
-        _isLoading = true;
-        _loadError = null;
-      });
+    if (!mounted || _checkingReturnStatus || _handledTerminalUrl) {
+      return;
     }
+    if (widget.onVerifiedFailure != null) {
+      // A failed provider session cannot be recovered by reloading its URL.
+      await _resolvePaymentStatus(showPendingMessage: false);
+      if (!mounted || _handledTerminalUrl) {
+        return;
+      }
+    }
+    setState(() {
+      _isLoading = true;
+      _loadError = null;
+    });
     await _controller?.reload();
   }
 
@@ -1710,7 +1758,10 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
     );
   }
 
-  Future<void> _resolvePaymentStatus({String? terminalHint}) async {
+  Future<void> _resolvePaymentStatus({
+    String? terminalHint,
+    bool showPendingMessage = true,
+  }) async {
     if (!mounted || _handledTerminalUrl || _checkingReturnStatus) {
       return;
     }
@@ -1725,14 +1776,18 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
     }
     if (status != null) {
       _handledTerminalUrl = true;
-      Navigator.of(context).pop(status);
+      if (!KeepzPaymentLifecycle.keepFailureInSheet(status, widget.onVerifiedFailure)) {
+        Navigator.of(context).pop(status);
+      }
       return;
     }
     setState(() {
       _checkingReturnStatus = false;
-      _awaitingVerifiedPayment = true;
-      _isLoading = false;
-      _loadError = null;
+      if (showPendingMessage) {
+        _awaitingVerifiedPayment = true;
+        _isLoading = false;
+        _loadError = null;
+      }
     });
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:sixam_mart/features/order/domain/models/order_model.dart';
 import 'package:sixam_mart/features/payment/screens/keepz_native_payment_screen.dart';
+import 'package:sixam_mart/features/payment/services/keepz_payment_lifecycle.dart';
 
 void main() {
   setUp(() => Get.testMode = true);
@@ -62,6 +63,58 @@ void main() {
       },
     );
   }
+
+  testWidgets('a verified order decline shows recovery without closing payment', (tester) async {
+    String? result = 'still-open';
+    final lifecycle = KeepzPaymentLifecycle(readPaymentStatus: () async => 'fail');
+    await tester.pumpWidget(
+      GetMaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (pageContext) => TextButton(
+              onPressed: () async {
+                result = await showModalBottomSheet<String>(
+                  context: pageContext,
+                  builder: (_) => StatefulBuilder(
+                    builder: (context, setState) {
+                      final bool recovery = lifecycle.isCompleted;
+                      return TextButton(
+                        onPressed: () async {
+                          if (recovery) {
+                            Navigator.of(context).pop('dismissed');
+                            return;
+                          }
+                          final status = await lifecycle.resolve(terminalHint: 'fail');
+                          if (!context.mounted || status == null) return;
+                          if (!KeepzPaymentLifecycle.keepFailureInSheet(
+                            status,
+                            () => setState(() {}),
+                          )) {
+                            Navigator.of(context).pop(status);
+                          }
+                        },
+                        child: Text(recovery ? 'same-order-recovery' : 'provider-return'),
+                      );
+                    },
+                  ),
+                );
+              },
+              child: const Text('open-payment'),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open-payment'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('provider-return'));
+    await tester.pumpAndSettle();
+    expect(find.text('same-order-recovery'), findsOneWidget);
+    expect(result, 'still-open');
+    await tester.tap(find.text('same-order-recovery'));
+    await tester.pumpAndSettle();
+    expect(result, 'dismissed');
+  });
 
   for (final bool systemBack in <bool>[false, true]) {
     testWidgets(

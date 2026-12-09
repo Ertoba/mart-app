@@ -41,6 +41,16 @@ class KeepzPaymentLifecycle {
     }
   }
 
+  /// An order checkout can replace the hosted content in its current modal.
+  /// Wallet and compatibility callers that do not opt in still receive fail.
+  static bool keepFailureInSheet(String? status, void Function()? showRecovery) {
+    if (status != 'fail' || showRecovery == null) {
+      return false;
+    }
+    showRecovery();
+    return true;
+  }
+
   static String? backendStatus({
     required int? statusCode,
     required dynamic body,

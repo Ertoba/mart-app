@@ -743,6 +743,7 @@
   "car_no": "رقم السيارة:",
   "trip_completed": "اكتملت الرحلة",
   "not_now": "ليس الآن",
+  "courier_tip_not_now": "ليس الآن",
   "cancel_booking": "إلغاء الحجز",
   "do_you_want_to_cancel_this_booking": "هل تريد إلغاء هذا الحجز؟",
   "use_coupon_when_select_your_car": "استخدم القسيمة عند اختيار سيارتك ",

@@ -743,6 +743,7 @@
   "car_no": "গাড়ির নং",
   "trip_completed": "ট্রিপ সম্পন্ন",
   "not_now": "এখন না",
+  "courier_tip_not_now": "এখন না",
   "cancel_booking": "বুকিং ক্যানসেল করুন",
   "do_you_want_to_cancel_this_booking": "আপনি কি এই বুকিং বাতিল করতে চান?",
   "use_coupon_when_select_your_car": "আপনার গাড়ি নির্বাচন করার সময় কুপন ব্যবহার করুন",

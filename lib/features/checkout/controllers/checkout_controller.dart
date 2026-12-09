@@ -666,10 +666,13 @@ class CheckoutController extends GetxController implements GetxService {
   }
 
   void updateTips(int index, {bool notify = true}) {
-    final String tipValue = CheckoutTipOptions.amountAt(index);
-    _selectedTips = CheckoutTipOptions.indexFromSaved(tipValue);
-    _tips = double.parse(tipValue);
-    tipController.text = tipValue;
+    _selectedTips = index;
+    final String tipValue = CheckoutTipOptions.amounts[index];
+    if(tipValue == '0' || tipValue == 'custom') {
+      _tips = 0;
+    }else {
+      _tips = double.parse(tipValue);
+    }
     if(notify) {
       update();
     }

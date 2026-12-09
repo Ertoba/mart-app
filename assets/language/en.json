@@ -743,6 +743,7 @@
   "car_no": "Car no:",
   "trip_completed": "Trip completed",
   "not_now": "Not now",
+  "courier_tip_not_now": "Not now",
   "cancel_booking": "Cancel Booking",
   "do_you_want_to_cancel_this_booking": "Do you want to cancel this booking ?",
   "use_coupon_when_select_your_car": "Use coupon when select your car ",

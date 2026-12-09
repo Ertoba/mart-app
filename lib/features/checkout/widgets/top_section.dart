@@ -156,7 +156,7 @@ class TopSection extends StatelessWidget {
         ///DmTips..
         DeliveryManTipsSection(
           takeAway: takeAway, tooltipController3: dmTipsTooltipController,
-          totalPrice: total,
+          totalPrice: total, onTotalChange: (double price) => total + price, storeId: storeId,
         ),
         SizedBox(height: !takeAway && Get.find<SplashController>().configModel!.dmTipsStatus == 1 ? Dimensions.paddingSizeLarge : 0),
 

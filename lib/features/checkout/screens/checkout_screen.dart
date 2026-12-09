@@ -187,6 +187,7 @@ class CheckoutScreenState extends State<CheckoutScreen> {
       CheckoutTipOptions.indexFromSaved(Get.find<CheckoutController>().getSharedPrefDmTipIndex()),
       notify: false,
     );
+    Get.find<CheckoutController>().tipController.text = Get.find<CheckoutController>().selectedTips != -1 ? CheckoutTipOptions.amounts[Get.find<CheckoutController>().selectedTips] : '';
   }
 
   void _setSinglePaymentActive() {

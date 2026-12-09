@@ -725,6 +725,7 @@
   "car_no": "ავტომობილის ნომერი:",
   "trip_completed": "მოგზაურობა დასრულებულია",
   "not_now": "არა ახლა",
+  "courier_tip_not_now": "ახლა არა",
   "cancel_booking": "გაუქმება დაჯავშნა",
   "do_you_want_to_cancel_this_booking": "გსურთ ამ ჯავშნის გაუქმება?",
   "use_coupon_when_select_your_car": "გამოიყენეთ ვაუჩერი ავტომობილის არჩევისას",

@@ -716,6 +716,7 @@
   "car_no": "Номер автомобиля:",
   "trip_completed": "Поездка завершена",
   "not_now": "Не сейчас",
+  "courier_tip_not_now": "Не сейчас",
   "cancel_booking": "Отменить бронирование",
   "do_you_want_to_cancel_this_booking": "Вы хотите отменить это бронирование?",
   "use_coupon_when_select_your_car": "Используйте купон при выборе автомобиля",

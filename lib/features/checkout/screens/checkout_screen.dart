@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:sixam_mart/features/checkout/domain/models/checkout_tip_options.dart';
 import 'package:sixam_mart/features/checkout/domain/models/checkout_summary_body_model.dart';
 import 'package:sixam_mart/features/checkout/widgets/delivery_address_coverage_sheet.dart';
 import 'package:sixam_mart/features/checkout/domain/models/checkout_summary_model.dart';
@@ -183,10 +184,9 @@ class CheckoutScreenState extends State<CheckoutScreen> {
     Get.find<CheckoutController>().pickPrescriptionImage(isRemove: true, isCamera: false);
     _isWalletActive = Get.find<SplashController>().configModel!.customerWalletStatus == 1;
     Get.find<CheckoutController>().updateTips(
-      PriceConverter.tipIndexFromSaved(Get.find<CheckoutController>().getSharedPrefDmTipIndex()),
+      CheckoutTipOptions.indexFromSaved(Get.find<CheckoutController>().getSharedPrefDmTipIndex()),
       notify: false,
     );
-    Get.find<CheckoutController>().tipController.text = Get.find<CheckoutController>().selectedTips != -1 ? AppConstants.tips[Get.find<CheckoutController>().selectedTips] : '';
   }
 
   void _setSinglePaymentActive() {

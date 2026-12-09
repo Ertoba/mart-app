@@ -10,6 +10,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as path;
 import 'package:phone_numbers_parser/phone_numbers_parser.dart';
+import 'package:sixam_mart/features/checkout/domain/models/checkout_tip_options.dart';
 import 'package:sixam_mart/api/api_checker.dart';
 import 'package:sixam_mart/features/cart/controllers/cart_controller.dart';
 import 'package:sixam_mart/features/checkout/domain/models/payment_model.dart';
@@ -665,13 +666,10 @@ class CheckoutController extends GetxController implements GetxService {
   }
 
   void updateTips(int index, {bool notify = true}) {
-    _selectedTips = index;
-    final String tipValue = AppConstants.tips[index];
-    if(tipValue == '0' || tipValue == 'custom') {
-      _tips = 0;
-    }else {
-      _tips = double.parse(tipValue);
-    }
+    final String tipValue = CheckoutTipOptions.amountAt(index);
+    _selectedTips = CheckoutTipOptions.indexFromSaved(tipValue);
+    _tips = double.parse(tipValue);
+    tipController.text = tipValue;
     if(notify) {
       update();
     }
@@ -1554,7 +1552,7 @@ class CheckoutController extends GetxController implements GetxService {
         Get.find<OrderController>().showRunningOrders(canUpdate: false);
       }
       if(isDmTipSave){
-        saveSharedPrefDmTipIndex(PriceConverter.tipToSave(selectedTips));
+        saveSharedPrefDmTipIndex(CheckoutTipOptions.amountAt(selectedTips));
       }
       stopLoader(canUpdate: false);
       HomeScreen.loadData(true);
@@ -1654,7 +1652,7 @@ class CheckoutController extends GetxController implements GetxService {
       _monthlySubscribe = false;
       Get.find<CouponController>().removeCouponData(false);
       updateTips(
-        PriceConverter.tipIndexFromSaved(getSharedPrefDmTipIndex()),
+        CheckoutTipOptions.indexFromSaved(getSharedPrefDmTipIndex()),
         notify: false,
       );
     }else {

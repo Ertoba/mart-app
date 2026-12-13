@@ -873,6 +873,8 @@ class CheckoutScreenState extends State<CheckoutScreen> {
                 // omitted — whenever that call did not answer and the distance
                 // fell back to a straight line.
                 deliveryDuration: checkoutController.deliveryDuration?.round(),
+                selectedNativeKeepz: checkoutController.paymentMethodIndex == 2 &&
+                    checkoutController.digitalPaymentName == 'keepz',
               );
               print('[DEBUG] PlaceOrderBody (regular) monthlySubscribe: ${placeOrderBody.monthlySubscribe}');
 

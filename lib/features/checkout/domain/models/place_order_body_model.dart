@@ -46,6 +46,8 @@ class PlaceOrderBodyModel {
   bool? _monthlySubscribe;
   String? _saverDeliveryType;
   bool _preserveCartForPaymentRetry = false;
+  // Local transport hint; never parsed from or emitted into the order JSON.
+  final bool selectedNativeKeepz;
   /// The coverage pick, when the zone's delivery rule is area- or ZIP-based.
   /// Whatever was posted to `checkout-summary` must be posted here too — the
   /// fee moves with it, so sending it to only one of the two is how the quote
@@ -109,6 +111,7 @@ class PlaceOrderBodyModel {
     bool? monthlySubscribe,
     String? saverDeliveryType, int? areaId, int? zipCodeId, int? weightId, int? dimensionId,
     bool preserveCartForPaymentRetry = false,
+    this.selectedNativeKeepz = false,
     int? deliveryDuration,
   }) {
     _cart = cart;
@@ -205,7 +208,7 @@ class PlaceOrderBodyModel {
   int? get areaId => _areaId;
   int? get zipCodeId => _zipCodeId;
 
-  PlaceOrderBodyModel.fromJson(Map<String, dynamic> json) {
+  PlaceOrderBodyModel.fromJson(Map<String, dynamic> json) : selectedNativeKeepz = false {
     if (json['cart'] != null) {
       _cart = [];
       jsonDecode(json['cart']).forEach((v) {
@@ -257,6 +260,18 @@ class PlaceOrderBodyModel {
     _saverDeliveryType = json['delivery_type'];
     _areaId = JsonReader.toInt(json['area_id']);
     _zipCodeId = JsonReader.toInt(json['zip_code_id']);
+  }
+
+  Map<String, String> checkoutPlacementHeaders({required bool isWeb}) {
+    if (isWeb || !selectedNativeKeepz || isPrescriptionOrder == true ||
+        _paymentMethod != 'digital_payment' ||
+        (_orderType != 'delivery' && _orderType != 'take_away')) {
+      return const <String, String>{};
+    }
+    return const <String, String>{
+      'X-Mili-Checkout-Client': 'app',
+      'X-Mili-Checkout-Gateway': 'keepz',
+    };
   }
 
   Map<String, String> toJson() {

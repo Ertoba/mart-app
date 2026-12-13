@@ -1624,8 +1624,10 @@ class CheckoutController extends GetxController implements GetxService {
             contactNumber: contactNumber ?? '',
             createAccount: _isCreateAccount,
             keepzMethodKey: _keepzPaymentOptionKey,
+            // Placement already removed this order's cart rows server-side.
+            // A delayed result must not delete anything the customer added since.
             onPaymentSuccess: fromCart
-                ? () => Get.find<CartController>().clearCartList()
+                ? () => Get.find<CartController>().getAllCarts()
                 : null,
           );
 
@@ -1725,7 +1727,7 @@ class CheckoutController extends GetxController implements GetxService {
 
         _pendingKeepzPayment = null;
         _pendingKeepzCheckoutSignature = null;
-        Get.find<CartController>().clearCartList();
+        await Get.find<CartController>().getAllCarts();
 
       } else {
         isSuccess =
@@ -1775,7 +1777,7 @@ class CheckoutController extends GetxController implements GetxService {
           createAccount: false,
           keepzMethodKey: _keepzPaymentOptionKey,
           onPaymentSuccess:
-              () => Get.find<CartController>().clearCartList(),
+              () => Get.find<CartController>().getAllCarts(),
         );
 
         if(keepzStatus != 'success') {

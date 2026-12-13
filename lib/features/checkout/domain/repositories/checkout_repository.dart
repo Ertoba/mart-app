@@ -1,5 +1,6 @@
 import 'dart:developer';
 
+import 'package:flutter/foundation.dart';
 import 'package:get/get_connect/connect.dart';
 import 'package:get/get_utils/src/extensions/internacionalization.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
@@ -86,7 +87,11 @@ class CheckoutRepository implements CheckoutRepositoryInterface {
 
     final Response response = await apiClient.postMultipartData(
       AppConstants.placeOrderUri, body, orderAttachment ?? [],
-      headers: <String, String>{...headers, 'Idempotency-Key': key},
+      headers: <String, String>{
+        ...headers,
+        'Idempotency-Key': key,
+        ...orderBody.checkoutPlacementHeaders(isWeb: kIsWeb),
+      },
       handleError: false,
     ).timeout(const Duration(seconds: 45),
       onTimeout: () => const Response(statusCode: 1),

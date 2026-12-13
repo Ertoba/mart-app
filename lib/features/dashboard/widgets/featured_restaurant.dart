@@ -264,6 +264,8 @@ class _AdCardInfo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final String? moduleSlug = Get.find<SplashController>().module?.slug;
+    final bool isElectronicsModule = moduleSlug?.trim().toLowerCase() == 'teqnika';
     final Color titleColor = Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black;
     final Color subtitleColor = Theme.of(context).hintColor;
 
@@ -325,7 +327,7 @@ class _AdCardInfo extends StatelessWidget {
               borderRadius: BorderRadius.circular(Dimensions.radiusDefault),
             ),
             child: Text(
-              'see_menu'.tr,
+              (isElectronicsModule ? 'view_items' : 'see_menu').tr,
               style: robotoBold.copyWith(fontSize: Dimensions.fontSizeSmall, color: Colors.white),
             ),
           ),

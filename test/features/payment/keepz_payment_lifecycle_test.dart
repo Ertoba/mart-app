@@ -32,6 +32,14 @@ void main() {
       body: {'state': 'terminal'}, confirmedFailureOnly: true), 'fail');
     expect(KeepzPaymentLifecycle.backendStatus(statusCode: 200,
       body: {'state': 'paid'}, confirmedFailureOnly: true), 'success');
+    for (final status in ['failed', 'failure', 'canceled', 'cancelled', 'expired']) {
+      expect(KeepzPaymentLifecycle.backendStatus(statusCode: 200,
+        body: {'state': 'ready', 'provider_status': status}, confirmedFailureOnly: true), 'fail');
+    }
+    expect(KeepzPaymentLifecycle.backendStatus(statusCode: 200,
+      body: {'state': 'active', 'provider_status': 'failed'}, confirmedFailureOnly: true), isNull);
+    expect(KeepzPaymentLifecycle.backendStatus(statusCode: 409,
+      body: {'state': 'ready', 'provider_status': 'failed'}, confirmedFailureOnly: true), isNull);
   });
   test('only a verified order failure is kept in the opt-in payment sheet', () {
     int recoveries = 0;

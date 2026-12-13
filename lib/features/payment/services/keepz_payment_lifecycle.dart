@@ -69,7 +69,14 @@ class KeepzPaymentLifecycle {
     if (state == 'superseded') {
       return 'superseded';
     }
-    if (state == 'terminal' || (!confirmedFailureOnly && (state == 'ready' || state == 'absent'))) {
+    // Order recovery returns ready after all attempts are closed; its verified
+    // provider status distinguishes a real decline from a never-started order.
+    final String providerStatus = body['provider_status']?.toString().trim().toLowerCase() ?? '';
+    final bool verifiedClosedAttempt = state == 'ready' && const <String>{
+      'failed', 'failure', 'canceled', 'cancelled', 'expired',
+    }.contains(providerStatus);
+    if (state == 'terminal' || verifiedClosedAttempt ||
+        (!confirmedFailureOnly && (state == 'ready' || state == 'absent'))) {
       return 'fail';
     }
     return null;

@@ -2626,7 +2626,7 @@
   "add_to_monthly_order": "დაამატეთ ყოველთვიურ შეკვეთას",
   "reorder_failed": "ხელახალი შეკვეთა ვერ მოხერხდა. გთხოვთ, სცადოთ ხელახლა.",
   "next_refill_date_is": "შემდეგი შევსების თარიღია",
-  "are_you_sure_to_remove_this_item": "დარწმუნებული ხართ, რომ წაშალეთ ეს ელემენტი?",
+  "are_you_sure_to_remove_this_item": "დარწმუნებული ხართ, რომ გსურთ ამ ელემენტის წაშლა?",
   "active": "აქტიური",
   "active_since": "აქტიური წლიდან",
   "are_you_sure_to_cancel_subscription": "დარწმუნებული ხართ, რომ გსურთ გააუქმოთ თქვენი გამოწერა?",

@@ -61,6 +61,7 @@ class CheckoutScreen extends StatefulWidget {
 }
 
 class CheckoutScreenState extends State<CheckoutScreen> {
+  bool _submittingCheckout = false;
 
   final ScrollController _scrollController = ScrollController();
   final JustTheController tooltipController1 = JustTheController();
@@ -569,6 +570,17 @@ class CheckoutScreenState extends State<CheckoutScreen> {
   }
 
 
+  Future<void> _submitCheckoutOnce(CheckoutController checkoutController,
+      Future<void> Function() submit) async {
+    if (_submittingCheckout || checkoutController.isLoading) return;
+    _submittingCheckout = true;
+    try {
+      await submit();
+    } finally {
+      _submittingCheckout = false;
+    }
+  }
+
   Widget _orderPlaceButton(CheckoutController checkoutController, bool todayClosed, bool tomorrowClosed,
       double orderAmount, double? deliveryCharge, double tax, double? discount, double total, double? maxCodOrderAmount, bool isPrescriptionRequired) {
 
@@ -587,7 +599,7 @@ class CheckoutScreenState extends State<CheckoutScreen> {
         child: CustomButton(
           isLoading: checkoutController.isLoading,
           buttonText: 'place_order'.tr,
-          onPressed: (checkoutController.acceptTerms && !isDeliveryFeeNotReady && !isQuoteInFlight) ? () async {
+          onPressed: (checkoutController.acceptTerms && !isDeliveryFeeNotReady && !isQuoteInFlight) ? () => _submitCheckoutOnce(checkoutController, () async {
           // The order body carries no delivery charge — only `distance`. The server works
           // the fee out itself, so anything that disagrees here is a client-side estimate.
           if(kDebugMode) {
@@ -661,6 +673,7 @@ class CheckoutScreenState extends State<CheckoutScreen> {
             isPhoneValid = phoneValid.isValid;
           }
 
+          if (!mounted) return;
           if(bogoScheduleOutOfWindow) {
             showCustomSnackBar('the_bogo_offer_in_your_cart_ends_before_this_time_slot'.tr);
           } else if(isGuestLogIn && guestContactPersonNameController.text.isEmpty) {
@@ -772,8 +785,6 @@ class CheckoutScreenState extends State<CheckoutScreen> {
               );
             }
 
-            print('=====> checkout controller Address: ${checkoutController.address?.toJson()}');
-            print('=====> Final Address: ${finalAddress?.toJson()}');
             if(!isGuestLogIn && finalAddress!.contactPersonNumber == 'null'){
               finalAddress.contactPersonNumber = Get.find<ProfileController>().userInfoModel!.phone;
             }
@@ -865,12 +876,12 @@ class CheckoutScreenState extends State<CheckoutScreen> {
               );
               print('[DEBUG] PlaceOrderBody (regular) monthlySubscribe: ${placeOrderBody.monthlySubscribe}');
 
-              checkoutController.placeOrder(
+              await checkoutController.placeOrder(
                 placeOrderBody, checkoutController.store!.zoneId, total, maxCodOrderAmount, widget.fromCart,
                 _isCashOnDeliveryActive!, checkoutController.pickedPrescriptions, isOfflinePay: checkoutController.paymentMethodIndex == 3,
               );
             }else{
-              checkoutController.placePrescriptionOrder(storeId: widget.storeId,
+              await checkoutController.placePrescriptionOrder(storeId: widget.storeId,
                 zoneID: checkoutController.store!.zoneId, distance: checkoutController.distance,
                 address: finalAddress!.address!, longitude: finalAddress.longitude!,
                 latitude: finalAddress.latitude!, note: checkoutController.noteController.text,
@@ -884,7 +895,7 @@ class CheckoutScreenState extends State<CheckoutScreen> {
               );
             }
           }
-        } : null),
+        }) : null),
       ),
     );
   }

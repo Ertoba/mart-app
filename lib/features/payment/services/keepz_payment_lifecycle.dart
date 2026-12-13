@@ -5,11 +5,13 @@ class KeepzPaymentLifecycle {
   final bool verifyCancelHint;
   bool _checking = false;
   bool _completed = false;
+  bool _mayReloadHostedPage = false;
 
   KeepzPaymentLifecycle({required this.readPaymentStatus, this.verifyCancelHint = false});
 
   bool get isChecking => _checking;
   bool get isCompleted => _completed;
+  bool get mayReloadHostedPage => _mayReloadHostedPage;
 
   /// A null hint means an explicit status check or return from a bank app.
   Future<String?> resolve({String? terminalHint}) async {
@@ -27,9 +29,11 @@ class KeepzPaymentLifecycle {
     }
 
     _checking = true;
+    _mayReloadHostedPage = false;
     try {
       final String? status = await readPaymentStatus();
-      if (status == 'success' || status == 'fail' || status == 'superseded') {
+      _mayReloadHostedPage = status == 'hosted_initial';
+      if (status == 'success' || status == 'fail' || status == 'superseded' || status == 'review') {
         _completed = true;
         return status;
       }
@@ -56,11 +60,14 @@ class KeepzPaymentLifecycle {
     required int? statusCode,
     required dynamic body,
     bool confirmedFailureOnly = false,
+    bool includeHostedRecoveryState = false,
   }) {
-    if (statusCode != 200 || body is! Map) {
+    if (body is! Map || (statusCode != 200 && statusCode != 409)) {
       return null;
     }
     final String state = body['state']?.toString().toLowerCase() ?? '';
+    if (state == 'review') return includeHostedRecoveryState ? 'review' : null;
+    if (statusCode != 200) return null;
     final String paymentStatus =
         body['payment_status']?.toString().toLowerCase() ?? '';
     if (state == 'paid' || paymentStatus == 'paid') {
@@ -72,6 +79,9 @@ class KeepzPaymentLifecycle {
     // Order recovery returns ready after all attempts are closed; its verified
     // provider status distinguishes a real decline from a never-started order.
     final String providerStatus = body['provider_status']?.toString().trim().toLowerCase() ?? '';
+    if (includeHostedRecoveryState && state == 'active' && providerStatus == 'initial') {
+      return 'hosted_initial';
+    }
     final bool verifiedClosedAttempt = state == 'ready' && const <String>{
       'failed', 'failure', 'canceled', 'cancelled', 'expired',
     }.contains(providerStatus);
@@ -81,6 +91,10 @@ class KeepzPaymentLifecycle {
     }
     return null;
   }
+
+  static bool canReloadInitialHostedUrl({required bool verifiedInitial,
+    required String initialUrl, required String? currentUrl}) =>
+      verifiedInitial && currentUrl == initialUrl;
 
   static String? terminalHint(
     String? url, {

@@ -152,6 +152,7 @@ class KeepzPaymentLauncher {
     required String guestId,
     bool confirmedFailureOnly = false,
     bool singleCheck = false,
+    bool includeHostedRecoveryState = false,
   }) async {
     final ApiClient apiClient = Get.find<ApiClient>();
     final String guestQuery = guestId.isNotEmpty
@@ -172,6 +173,7 @@ class KeepzPaymentLauncher {
         statusCode: response.statusCode,
         body: response.body,
         confirmedFailureOnly: confirmedFailureOnly,
+        includeHostedRecoveryState: includeHostedRecoveryState,
       );
       if (status != null) {
         return status;
@@ -380,7 +382,10 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
       '${AppConstants.baseUrl}/payment-mobile/keepz-intent',
     ).replace(queryParameters: queryParameters);
 
-    final http.Response response = await http.get(uri);
+    final http.Response response = await http.get(uri).timeout(
+      const Duration(seconds: 35),
+      onTimeout: () => throw 'გადახდის გვერდი დროულად ვერ გაიხსნა. გადაამოწმეთ სტატუსი.',
+    );
     dynamic decodedBody;
     try {
       decodedBody = jsonDecode(response.body);
@@ -522,6 +527,7 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
                     guestId: widget.guestId,
                     confirmedFailureOnly: true,
                     singleCheck: true,
+                    includeHostedRecoveryState: true,
                   ),
             )
           : _KeepzLoadingSheet(
@@ -770,7 +776,10 @@ class _KeepzNativePaymentScreenState extends State<KeepzNativePaymentScreen>
       '${AppConstants.baseUrl}/payment-mobile/keepz-intent',
     ).replace(queryParameters: queryParameters);
 
-    final http.Response response = await http.get(uri);
+    final http.Response response = await http.get(uri).timeout(
+      const Duration(seconds: 35),
+      onTimeout: () => throw 'გადახდის გვერდი დროულად ვერ გაიხსნა. გადაამოწმეთ სტატუსი.',
+    );
     dynamic decodedBody;
     try {
       decodedBody = jsonDecode(response.body);
@@ -1417,6 +1426,8 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
   int _statusChecks = 0;
   late final KeepzPaymentLifecycle _paymentLifecycle;
   String? _loadError;
+  String? _deferredRouteResult;
+  bool _needsReview = false;
 
   @override
   void initState() {
@@ -1435,12 +1446,18 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
         ? null
         : PullToRefreshController(
             onRefresh: () async {
-              if (defaultTargetPlatform == TargetPlatform.android) {
-                await _controller?.reload();
-              } else {
-                await _controller?.loadUrl(
-                  urlRequest: URLRequest(url: await _controller?.getUrl()),
-                );
+              try {
+                if (widget.embeddedInOrderSheet) {
+                  await _retryPageLoad();
+                } else if (defaultTargetPlatform == TargetPlatform.android) {
+                  await _controller?.reload();
+                } else {
+                  await _controller?.loadUrl(
+                    urlRequest: URLRequest(url: await _controller?.getUrl()),
+                  );
+                }
+              } finally {
+                if (mounted) await _pullToRefreshController?.endRefreshing();
               }
             },
           );
@@ -1479,6 +1496,12 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
 
   @override
   Widget build(BuildContext context) {
+    // A status answer may arrive while a different route covers this sheet.
+    // Listen to route ownership and deliver the result only once ours is current.
+    final bool ownRouteIsCurrent = ModalRoute.of(context)?.isCurrent == true;
+    if (ownRouteIsCurrent && _deferredRouteResult != null) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _popOwnSheetWithResult());
+    }
     return _keepzSheetSurface(context,
         embedded: widget.embeddedInOrderSheet,
         child: Column(
@@ -1515,7 +1538,19 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
                 ],
               ),
             ),
-            if (_awaitingVerifiedPayment)
+            if (_needsReview)
+              const Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(20),
+                    child: Text(
+                      'გადახდას გადამოწმება სჭირდება. ხელახლა ნუ გადაიხდით; ნახეთ შეკვეთის სტატუსი.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              ),
+            if (!_needsReview && _awaitingVerifiedPayment)
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                 child: _StatusCard(
@@ -1525,7 +1560,7 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
                   onCheckStatus: () => unawaited(_resolvePaymentStatus()),
                 ),
               ),
-            Expanded(
+            if (!_needsReview) Expanded(
               child: Stack(
                 children: <Widget>[
                   InAppWebView(
@@ -1767,18 +1802,42 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
     if (!mounted || _checkingReturnStatus || _handledTerminalUrl) {
       return;
     }
-    if (widget.onVerifiedFailure != null) {
-      // A failed provider session cannot be recovered by reloading its URL.
-      await _resolvePaymentStatus(showPendingMessage: false);
-      if (!mounted || _handledTerminalUrl) {
-        return;
-      }
+    if (widget.embeddedInOrderSheet) {
+      // Verify after a user-triggered refresh. Only an INITIAL provider attempt
+      // may reload, and only its original hosted GET, never a bank/form URL.
+      await _resolvePaymentStatus();
+      if (!mounted || _handledTerminalUrl) return;
+      final InAppWebViewController? controller = _controller;
+      final String? currentUrl = (await controller?.getUrl())?.toString();
+      if (!mounted || _handledTerminalUrl ||
+          !KeepzPaymentLifecycle.canReloadInitialHostedUrl(
+            verifiedInitial: _paymentLifecycle.mayReloadHostedPage,
+            initialUrl: widget.initialUrl, currentUrl: currentUrl,
+          )) return;
+      setState(() {
+        _isLoading = true;
+        _loadError = null;
+        _awaitingVerifiedPayment = false;
+      });
+      await controller?.loadUrl(
+        urlRequest: URLRequest(url: WebUri(widget.initialUrl)),
+      );
+      return;
     }
     setState(() {
       _isLoading = true;
       _loadError = null;
     });
     await _controller?.reload();
+  }
+
+  void _popOwnSheetWithResult() {
+    final String? status = _deferredRouteResult;
+    if (!mounted || status == null || ModalRoute.of(context)?.isCurrent != true) return;
+    final NavigatorState navigator = Navigator.of(context);
+    if (!navigator.canPop()) return;
+    _deferredRouteResult = null;
+    navigator.pop(status);
   }
 
   String? _terminalStatus(String? url) {
@@ -1810,8 +1869,17 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
     if (status != null) {
       _handledTerminalUrl = true;
       _statusMonitor?.cancel();
-      if (!KeepzPaymentLifecycle.keepFailureInSheet(status, widget.onVerifiedFailure)) {
-        Navigator.of(context).pop(status);
+      if (status == 'review') {
+        setState(() {
+          _checkingReturnStatus = false;
+          _needsReview = true;
+        });
+      } else if (!KeepzPaymentLifecycle.keepFailureInSheet(status, widget.onVerifiedFailure)) {
+        setState(() {
+          _checkingReturnStatus = false;
+          _deferredRouteResult = status;
+        });
+        _popOwnSheetWithResult();
       }
       return;
     }

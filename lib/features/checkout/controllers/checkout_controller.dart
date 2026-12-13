@@ -83,6 +83,7 @@ class CheckoutController extends GetxController implements GetxService {
       : CountryCode.fromCountryCode(Get.find<SplashController>().configModel!.country!).dialCode ?? Get.find<LocalizationController>().locale.countryCode;
 
   bool _isLoading = false;
+  bool _placingCheckoutOrder = false;
   bool get isLoading => _isLoading;
 
   AddressModel? _address;
@@ -1377,6 +1378,23 @@ class CheckoutController extends GetxController implements GetxService {
 
   Future<String> placeOrder(PlaceOrderBodyModel placeOrderBody, int? zoneID, double amount, double? maximumCodOrderAmount, bool fromCart,
       bool isCashOnDeliveryActive, List<XFile>? orderAttachment, {bool isOfflinePay = false}) async {
+    if (_placingCheckoutOrder) return '';
+    _placingCheckoutOrder = true;
+    try {
+      return await _placeCheckoutOrder(placeOrderBody, zoneID, amount,
+          maximumCodOrderAmount, fromCart, isCashOnDeliveryActive,
+          orderAttachment, isOfflinePay: isOfflinePay);
+    } finally {
+      _placingCheckoutOrder = false;
+      if (_isLoading) {
+        _isLoading = false;
+        update();
+      }
+    }
+  }
+
+  Future<String> _placeCheckoutOrder(PlaceOrderBodyModel placeOrderBody, int? zoneID, double amount, double? maximumCodOrderAmount, bool fromCart,
+      bool isCashOnDeliveryActive, List<XFile>? orderAttachment, {required bool isOfflinePay}) async {
     final PaymentModel? pendingKeepzPayment = _pendingKeepzPayment;
     bool canResumePendingKeepz =
         pendingKeepzPayment != null &&
@@ -1438,7 +1456,7 @@ class CheckoutController extends GetxController implements GetxService {
     _isLoading = false;
     // Placing an order CREATES something, so it can answer 201 as well as 200 —
     // `== 200` would have reported a successfully placed order as a failure.
-    if (ApiClient.isSuccessCode(response.statusCode)) {
+    if (ApiClient.isSuccessCode(response.statusCode) && _orderIdOf(response).isNotEmpty) {
       String? message = _successMessageOf(response);
       orderID = _orderIdOf(response);
       final dynamic userId = _bodyValue(response, 'user_id');

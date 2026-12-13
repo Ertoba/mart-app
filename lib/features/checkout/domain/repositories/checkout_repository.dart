@@ -12,6 +12,7 @@ import 'package:sixam_mart/features/checkout/domain/models/place_order_body_mode
 import 'package:sixam_mart/features/checkout/domain/models/saved_prescription_model.dart';
 import 'package:sixam_mart/features/checkout/domain/repositories/checkout_repository_interface.dart';
 import 'package:sixam_mart/features/payment/domain/models/offline_method_model.dart';
+import 'package:sixam_mart/features/checkout/domain/services/checkout_idempotency.dart';
 import 'package:sixam_mart/util/app_constants.dart';
 
 import '../../../../common/widgets/custom_snackbar.dart';
@@ -67,11 +68,42 @@ class CheckoutRepository implements CheckoutRepositoryInterface {
 
   @override
   Future<Response> placeOrder(PlaceOrderBodyModel orderBody, List<MultipartBody>? orderAttachment, List<String>? savedImages) async {
-    Map<String, String> body = orderBody.toJson();
-    // _attachSavedImages(body, savedImages);
-    log("order Attachment (key -> file): ${orderAttachment?.map((e) => '${e.key} -> ${e.file?.name}').toList()}");
-    log("Order Body: $body");
-    return await apiClient.postMultipartData(AppConstants.placeOrderUri, body, orderAttachment ?? [], handleError: false);
+    final Map<String, String> body = orderBody.toJson();
+    final Map<String, String> headers = Map<String, String>.of(apiClient.getHeader());
+    final String scope = CheckoutIdempotency.scope(
+      authorization: headers['Authorization'],
+      guestId: body['guest_id'],
+      moduleId: headers[AppConstants.moduleId],
+    );
+    final String key;
+    try {
+      key = await CheckoutIdempotency.acquire(sharedPreferences, scope);
+    } catch (_) {
+      // Do not place an order if its retry key could not be saved.
+      return const Response(statusCode: 1,
+        statusText: 'შეკვეთის გაგზავნა ვერ მოხერხდა. სცადეთ ხელახლა.');
+    }
+
+    final Response response = await apiClient.postMultipartData(
+      AppConstants.placeOrderUri, body, orderAttachment ?? [],
+      headers: <String, String>{...headers, 'Idempotency-Key': key},
+      handleError: false,
+    ).timeout(const Duration(seconds: 45),
+      onTimeout: () => const Response(statusCode: 1),
+    );
+    if (CheckoutIdempotency.canForget(response.statusCode, response.body)) {
+      try {
+        if (sharedPreferences.getString(scope) == key) {
+          await sharedPreferences.remove(scope);
+        }
+      } catch (_) {
+        // A durable old key is safe: its replay still resolves the same order.
+      }
+    } else if (CheckoutIdempotency.mustReconcile(response.statusCode, response.body)) {
+      return Response(statusCode: response.statusCode, body: response.body,
+        statusText: 'შეკვეთის სტატუსი ჯერ ვერ დადასტურდა. გადაამოწმეთ შეკვეთები, სანამ ხელახლა სცდით.');
+    }
+    return response;
   }
 
   @override

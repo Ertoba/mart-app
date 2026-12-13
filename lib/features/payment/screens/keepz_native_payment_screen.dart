@@ -241,6 +241,7 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
   bool _checkingStatus = false;
   bool _startingAttempt = false;
   bool _replaceVerifiedFailure = false;
+  final KeepzHostedDeclineReopen _declineReopen = KeepzHostedDeclineReopen();
 
   KeepzPaymentOption get _selectedOption =>
       KeepzPaymentOption.fromKey(widget.keepzMethodKey) ??
@@ -340,18 +341,25 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
     }
   }
 
-  void _showVerifiedFailure() {
+  void _showVerifiedFailure([String status = 'fail']) {
     if (!mounted) {
       return;
     }
+    final bool reopen = _declineReopen.claim(status);
     setState(() {
       _hostedUrl = null;
       _replaceVerifiedFailure = true;
       _awaitingExternalPayment = false;
       _checkingStatus = false;
-      _isLoading = false;
-      _statusMessage = 'გადახდა ვერ შესრულდა. შეგიძლია იმავე შეკვეთაზე ხელახლა სცადო.';
+      _isLoading = reopen;
+      _statusMessage = reopen
+          ? null
+          : 'გადახდა ვერ შესრულდა. შეგიძლია იმავე შეკვეთაზე ხელახლა სცადო.';
     });
+    if (reopen) {
+      // Replace only the hosted session, never the sheet or the MILI order.
+      unawaited(_startSelectedPayment());
+    }
   }
 
   Future<KeepzPaymentIntent> _fetchIntent({
@@ -545,6 +553,7 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
                   _isLoading = true;
                   _statusMessage = null;
                 });
+                _declineReopen.armAfterUserRetry();
                 unawaited(_startSelectedPayment());
               },
               onCheckStatus: _resolveExternalPayment,
@@ -1367,16 +1376,18 @@ class _KeepzLoadingSheet extends StatelessWidget {
                       const SizedBox(height: Dimensions.paddingSizeLarge),
                       Row(
                         children: <Widget>[
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: isLoading ? null : onCheckStatus,
-                              child: const Text('სტატუსის შემოწმება'),
+                          if (!isRecovery) ...<Widget>[
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: isLoading ? null : onCheckStatus,
+                                child: const Text('სტატუსის შემოწმება'),
+                              ),
                             ),
-                          ),
-                          const SizedBox(width: Dimensions.paddingSizeSmall),
+                            const SizedBox(width: Dimensions.paddingSizeSmall),
+                          ],
                           Expanded(
                             child: CustomButton(
-                              buttonText: isRecovery ? 'სხვა მეთოდის არჩევა' : 'ხელახლა გახსნა',
+                              buttonText: 'ხელახლა გახსნა',
                               isLoading: isLoading,
                               onPressed: isLoading ? null : onRetry,
                             ),
@@ -1397,7 +1408,7 @@ class _KeepzLoadingSheet extends StatelessWidget {
 class _KeepzWebViewSheet extends StatefulWidget {
   final String initialUrl;
   final Future<String?> Function()? resolvePaymentStatus;
-  final VoidCallback? onVerifiedFailure;
+  final ValueChanged<String>? onVerifiedFailure;
   final bool embeddedInOrderSheet;
 
   const _KeepzWebViewSheet({
@@ -1874,7 +1885,12 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
           _checkingReturnStatus = false;
           _needsReview = true;
         });
-      } else if (!KeepzPaymentLifecycle.keepFailureInSheet(status, widget.onVerifiedFailure)) {
+      } else if (!KeepzPaymentLifecycle.keepFailureInSheet(
+        status,
+        widget.onVerifiedFailure == null
+            ? null
+            : () => widget.onVerifiedFailure!(status),
+      )) {
         setState(() {
           _checkingReturnStatus = false;
           _deferredRouteResult = status;

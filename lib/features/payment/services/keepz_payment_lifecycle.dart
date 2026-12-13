@@ -1,6 +1,8 @@
 /// Resolves callback hints against the authoritative Backend payment state.
 /// Neither a hosted page nor an app-link can declare an order paid.
 class KeepzPaymentLifecycle {
+  static const String hostedDeclined = 'hosted_declined';
+
   final Future<String?> Function() readPaymentStatus;
   final bool verifyCancelHint;
   bool _checking = false;
@@ -33,7 +35,8 @@ class KeepzPaymentLifecycle {
     try {
       final String? status = await readPaymentStatus();
       _mayReloadHostedPage = status == 'hosted_initial';
-      if (status == 'success' || status == 'fail' || status == 'superseded' || status == 'review') {
+      if (status == 'success' || status == 'fail' || status == hostedDeclined ||
+          status == 'superseded' || status == 'review') {
         _completed = true;
         return status;
       }
@@ -49,7 +52,7 @@ class KeepzPaymentLifecycle {
   /// An order checkout can replace the hosted content in its current modal.
   /// Wallet and compatibility callers that do not opt in still receive fail.
   static bool keepFailureInSheet(String? status, void Function()? showRecovery) {
-    if (status != 'fail' || showRecovery == null) {
+    if ((status != 'fail' && status != hostedDeclined) || showRecovery == null) {
       return false;
     }
     showRecovery();
@@ -81,6 +84,10 @@ class KeepzPaymentLifecycle {
     final String providerStatus = body['provider_status']?.toString().trim().toLowerCase() ?? '';
     if (includeHostedRecoveryState && state == 'active' && providerStatus == 'initial') {
       return 'hosted_initial';
+    }
+    if (includeHostedRecoveryState && state == 'ready' &&
+        (providerStatus == 'failed' || providerStatus == 'failure')) {
+      return hostedDeclined;
     }
     final bool verifiedClosedAttempt = state == 'ready' && const <String>{
       'failed', 'failure', 'canceled', 'cancelled', 'expired',
@@ -149,4 +156,18 @@ class KeepzPaymentLifecycle {
     }
     return null;
   }
+}
+
+/// At most one automatic reopen per user-initiated sequence. A rejected new
+/// session must not create an unbounded loop of provider attempts.
+class KeepzHostedDeclineReopen {
+  bool _used = false;
+
+  bool claim(String status) {
+    if (_used || status != KeepzPaymentLifecycle.hostedDeclined) return false;
+    _used = true;
+    return true;
+  }
+
+  void armAfterUserRetry() => _used = false;
 }

@@ -38,8 +38,8 @@ class _SearchNewFilterScreenState extends State<SearchNewFilterScreen> {
   void initState() {
     super.initState();
     _draftFilter = widget.initialFilter;
-    _minController = TextEditingController(text: _formatCurrency(_draftFilter.minPrice));
-    _maxController = TextEditingController(text: _formatCurrency(_draftFilter.maxPrice));
+    _minController = TextEditingController(text: _formatPriceAmount(_draftFilter.minPrice));
+    _maxController = TextEditingController(text: _formatPriceAmount(_draftFilter.maxPrice));
   }
 
   @override
@@ -52,8 +52,8 @@ class _SearchNewFilterScreenState extends State<SearchNewFilterScreen> {
   void _resetFilter() {
     setState(() {
       _draftFilter = SearchNewFilterState.initial();
-      _minController.text = _formatCurrency(_draftFilter.minPrice);
-      _maxController.text = _formatCurrency(_draftFilter.maxPrice);
+      _minController.text = _formatPriceAmount(_draftFilter.minPrice);
+      _maxController.text = _formatPriceAmount(_draftFilter.maxPrice);
     });
     Future.delayed(const Duration(milliseconds: 300), () {
       Get.back<SearchNewFilterState>(result: _draftFilter);
@@ -63,14 +63,14 @@ class _SearchNewFilterScreenState extends State<SearchNewFilterScreen> {
   void _updatePriceRange(RangeValues values) {
     setState(() {
       _draftFilter = _draftFilter.copyWith(minPrice: values.start, maxPrice: values.end);
-      _minController.text = _formatCurrency(values.start);
-      _maxController.text = _formatCurrency(values.end);
+      _minController.text = _formatPriceAmount(values.start);
+      _maxController.text = _formatPriceAmount(values.end);
     });
   }
 
   void _updatePriceFromText({required bool isMin, required String rawValue}) {
-    final double? parsed = double.tryParse(rawValue.replaceAll(RegExp(r'[^0-9.]'), ''));
-    if (parsed == null) {
+    final double? parsed = double.tryParse(rawValue.trim().replaceAll(',', '.'));
+    if (parsed == null || !parsed.isFinite) {
       return;
     }
     final double minValue = isMin ? parsed.clamp(0, _draftFilter.maxPrice) : _draftFilter.minPrice;
@@ -149,7 +149,7 @@ class _SearchNewFilterScreenState extends State<SearchNewFilterScreen> {
                           children: <Widget>[
                             Expanded(
                               child: _PriceInput(
-                                label: 'min'.tr,
+                                label: 'minimum'.tr,
                                 controller: _minController,
                                 onChanged: (String value) => _updatePriceFromText(isMin: true, rawValue: value),
                               ),
@@ -174,6 +174,7 @@ class _SearchNewFilterScreenState extends State<SearchNewFilterScreen> {
                           min: 0,
                           max: 1000,
                           divisions: 20,
+                          labels: RangeLabels(_formatCurrency(_draftFilter.minPrice), _formatCurrency(_draftFilter.maxPrice)),
                           activeColor: const Color(0xFF14A850),
                           onChanged: _updatePriceRange,
                         ),
@@ -377,9 +378,10 @@ class _PriceInput extends StatelessWidget {
         Gaps.verticalGapOf(Dimensions.paddingSizeSmall),
         TextField(
           controller: controller,
-          keyboardType: TextInputType.number,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
           onChanged: onChanged,
           decoration: InputDecoration(
+            suffixText: _searchPriceCurrency,
             contentPadding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault, vertical: 12),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
@@ -493,9 +495,12 @@ class _CheckboxIndicator extends StatelessWidget {
   }
 }
 
-String _formatCurrency(double value) {
-  return '\$${value.toStringAsFixed(value == value.roundToDouble() ? 0 : 2)}';
-}
+const String _searchPriceCurrency = '₾';
+
+String _formatPriceAmount(double value) =>
+    value.toStringAsFixed(value == value.roundToDouble() ? 0 : 2);
+
+String _formatCurrency(double value) => '${_formatPriceAmount(value)} $_searchPriceCurrency';
 
 // Translated label for a type value (the stored value stays English for the API).
 String _typeLabel(String value) {

@@ -799,8 +799,10 @@ class SearchController extends GetxController implements GetxService {
     if (_nearbyFilter) q['filter_by'] = 'nearby';
     final SearchNewFilterState? f = _searchFilter;
     if (f == null || !f.hasActiveFilters) return q;
-    if (f.minPrice > 0) q['min_price'] = f.minPrice.toStringAsFixed(0);
-    if (f.maxPrice < 1000) q['max_price'] = f.maxPrice.toStringAsFixed(0);
+    String formatPriceBound(double amount) =>
+        amount.toStringAsFixed(amount == amount.roundToDouble() ? 0 : 2);
+    if (f.minPrice > 0) q['min_price'] = formatPriceBound(f.minPrice);
+    if (f.maxPrice < 1000) q['max_price'] = formatPriceBound(f.maxPrice);
     if (f.ratings.isNotEmpty) {
       // Multi-select ratings → rating_counts=[2,5]
       final List<int> ratings = f.ratings.toList()..sort();

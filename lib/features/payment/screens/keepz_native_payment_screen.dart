@@ -150,12 +150,14 @@ class KeepzPaymentLauncher {
   static Future<String?> _readClosedOrderPaymentStatus({
     required String orderId,
     required String guestId,
+    bool confirmedFailureOnly = false,
+    bool singleCheck = false,
   }) async {
     final ApiClient apiClient = Get.find<ApiClient>();
     final String guestQuery = guestId.isNotEmpty
         ? '?guest_id=${Uri.encodeQueryComponent(guestId)}'
         : '';
-    const List<int> retryDelaysMs = <int>[0, 500, 900, 1400];
+    final List<int> retryDelaysMs = singleCheck ? const <int>[0] : const <int>[0, 500, 900, 1400];
 
     for (final int delayMs in retryDelaysMs) {
       if (delayMs > 0) {
@@ -169,6 +171,7 @@ class KeepzPaymentLauncher {
       final String? status = KeepzPaymentLifecycle.backendStatus(
         statusCode: response.statusCode,
         body: response.body,
+        confirmedFailureOnly: confirmedFailureOnly,
       );
       if (status != null) {
         return status;
@@ -269,7 +272,7 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
     }
     _startingAttempt = true;
     final bool replaceFailedAttempt = _replaceVerifiedFailure;
-    final KeepzPaymentOption option = _selectedOption;
+    final KeepzPaymentOption option = replaceFailedAttempt ? KeepzPaymentOption.card : _selectedOption;
 
     try {
       final KeepzOrderActionResult preparation =
@@ -437,6 +440,7 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
         await KeepzPaymentLauncher._readClosedOrderPaymentStatus(
           orderId: widget.orderModel.id.toString(),
           guestId: widget.guestId,
+          confirmedFailureOnly: true,
         );
 
     if (!mounted) {
@@ -504,27 +508,27 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 220),
-      switchInCurve: Curves.easeOutCubic,
-      switchOutCurve: Curves.easeInCubic,
-      transitionBuilder: (Widget child, Animation<double> animation) {
-        return FadeTransition(opacity: animation, child: child);
-      },
+    // Only the content changes; the opaque modal surface stays mounted.
+    return _keepzSheetSurface(context,
       child: _hostedUrl != null
           ? _KeepzWebViewSheet(
               key: const ValueKey<String>('keepz-webview'),
               initialUrl: _hostedUrl!,
               onVerifiedFailure: _showVerifiedFailure,
+              embeddedInOrderSheet: true,
               resolvePaymentStatus: () =>
                   KeepzPaymentLauncher._readClosedOrderPaymentStatus(
                     orderId: widget.orderModel.id.toString(),
                     guestId: widget.guestId,
+                    confirmedFailureOnly: true,
+                    singleCheck: true,
                   ),
             )
           : _KeepzLoadingSheet(
               key: const ValueKey<String>('keepz-loading'),
               option: _selectedOption,
+              embeddedInOrderSheet: true,
+              isRecovery: _replaceVerifiedFailure,
               isLoading: _isLoading || _checkingStatus,
               statusMessage: _statusMessage,
               onRetry: () {
@@ -1220,9 +1224,26 @@ class _KeepzPreparingSheet extends StatelessWidget {
   }
 }
 
+Widget _keepzSheetSurface(BuildContext context, {required Widget child, bool embedded = false}) {
+  if (embedded) return child;
+  return FractionallySizedBox(
+    heightFactor: 0.96,
+    child: Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: Theme.of(context).cardColor,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(Dimensions.radiusLarge)),
+      ),
+      child: child,
+    ),
+  );
+}
+
 class _KeepzLoadingSheet extends StatelessWidget {
   final KeepzPaymentOption option;
   final bool isLoading;
+  final bool embeddedInOrderSheet;
+  final bool isRecovery;
   final String? statusMessage;
   final VoidCallback onRetry;
   final VoidCallback onCheckStatus;
@@ -1231,6 +1252,8 @@ class _KeepzLoadingSheet extends StatelessWidget {
     super.key,
     required this.option,
     required this.isLoading,
+    this.embeddedInOrderSheet = false,
+    this.isRecovery = false,
     required this.statusMessage,
     required this.onRetry,
     required this.onCheckStatus,
@@ -1238,16 +1261,8 @@ class _KeepzLoadingSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FractionallySizedBox(
-      heightFactor: 0.96,
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(Dimensions.radiusLarge),
-          ),
-        ),
+    return _keepzSheetSurface(context,
+        embedded: embeddedInOrderSheet,
         child: Column(
           children: <Widget>[
             Padding(
@@ -1297,7 +1312,7 @@ class _KeepzLoadingSheet extends StatelessWidget {
                         ).primaryColor.withValues(alpha: 0.08),
                       ),
                       child: Icon(
-                        Icons.credit_card_rounded,
+                        isRecovery ? Icons.error_outline_rounded : Icons.credit_card_rounded,
                         size: 34,
                         color: Theme.of(context).primaryColor,
                       ),
@@ -1352,7 +1367,7 @@ class _KeepzLoadingSheet extends StatelessWidget {
                           const SizedBox(width: Dimensions.paddingSizeSmall),
                           Expanded(
                             child: CustomButton(
-                              buttonText: 'ხელახლა გახსნა',
+                              buttonText: isRecovery ? 'სხვა მეთოდის არჩევა' : 'ხელახლა გახსნა',
                               isLoading: isLoading,
                               onPressed: isLoading ? null : onRetry,
                             ),
@@ -1366,7 +1381,6 @@ class _KeepzLoadingSheet extends StatelessWidget {
             ),
           ],
         ),
-      ),
     );
   }
 }
@@ -1375,12 +1389,14 @@ class _KeepzWebViewSheet extends StatefulWidget {
   final String initialUrl;
   final Future<String?> Function()? resolvePaymentStatus;
   final VoidCallback? onVerifiedFailure;
+  final bool embeddedInOrderSheet;
 
   const _KeepzWebViewSheet({
     super.key,
     required this.initialUrl,
     this.resolvePaymentStatus,
     this.onVerifiedFailure,
+    this.embeddedInOrderSheet = false,
   });
 
   @override
@@ -1397,6 +1413,8 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
   bool _externalAppOpened = false;
   bool _checkingReturnStatus = false;
   bool _awaitingVerifiedPayment = false;
+  Timer? _statusMonitor;
+  int _statusChecks = 0;
   late final KeepzPaymentLifecycle _paymentLifecycle;
   String? _loadError;
 
@@ -1406,6 +1424,7 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
     WidgetsBinding.instance.addObserver(this);
     _paymentLifecycle = KeepzPaymentLifecycle(
       readPaymentStatus: () async => widget.resolvePaymentStatus?.call(),
+      verifyCancelHint: widget.embeddedInOrderSheet,
     );
     _pullToRefreshController =
         GetPlatform.isWeb ||
@@ -1429,29 +1448,39 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
 
   @override
   void dispose() {
+    _statusMonitor?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _monitorOrderPayment();
     if (state == AppLifecycleState.resumed && _externalAppOpened) {
       unawaited(_resolvePaymentAfterExternalReturn());
     }
   }
 
+  // Observe authoritative status even if the hosted decline has no callback URL.
+  void _monitorOrderPayment() {
+    if (!widget.embeddedInOrderSheet || _handledTerminalUrl || (_statusMonitor?.isActive ?? false)) return;
+    _statusChecks = 0;
+    _statusMonitor = Timer.periodic(const Duration(seconds: 4), (timer) {
+      if (!mounted || _handledTerminalUrl || _statusChecks >= 12) {
+        timer.cancel();
+        return;
+      }
+      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed ||
+          ModalRoute.of(context)?.isCurrent != true || _checkingReturnStatus) return;
+      _statusChecks++;
+      unawaited(_resolvePaymentStatus(showPendingMessage: false));
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    return FractionallySizedBox(
-      heightFactor: 0.96,
-      child: Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: Theme.of(context).cardColor,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(Dimensions.radiusLarge),
-          ),
-        ),
+    return _keepzSheetSurface(context,
+        embedded: widget.embeddedInOrderSheet,
         child: Column(
           children: <Widget>[
             Padding(
@@ -1531,6 +1560,7 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
                       }
                     },
                     onLoadStop: (_, WebUri? url) {
+                      _monitorOrderPayment();
                       _pullToRefreshController?.endRefreshing();
                       _handleUrl(url?.toString());
                       if (mounted) {
@@ -1548,7 +1578,8 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
                           final String? terminalStatus = _terminalStatus(
                             webUri?.toString(),
                           );
-                          if (terminalStatus != null) {
+                          if (terminalStatus != null &&
+                               (!widget.embeddedInOrderSheet || navigationAction.isForMainFrame == true)) {
                             unawaited(
                               _resolvePaymentStatus(
                                 terminalHint: terminalStatus,
@@ -1674,7 +1705,6 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
             ),
           ],
         ),
-      ),
     );
   }
 
@@ -1765,9 +1795,11 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
     if (!mounted || _handledTerminalUrl || _checkingReturnStatus) {
       return;
     }
-    setState(() {
+    if (showPendingMessage) {
+      setState(() => _checkingReturnStatus = true);
+    } else {
       _checkingReturnStatus = true;
-    });
+    }
     final String? status = await _paymentLifecycle.resolve(
       terminalHint: terminalHint,
     );
@@ -1776,18 +1808,21 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
     }
     if (status != null) {
       _handledTerminalUrl = true;
+      _statusMonitor?.cancel();
       if (!KeepzPaymentLifecycle.keepFailureInSheet(status, widget.onVerifiedFailure)) {
         Navigator.of(context).pop(status);
       }
       return;
     }
+    if (!showPendingMessage) {
+      _checkingReturnStatus = false;
+      return;
+    }
     setState(() {
       _checkingReturnStatus = false;
-      if (showPendingMessage) {
-        _awaitingVerifiedPayment = true;
-        _isLoading = false;
-        _loadError = null;
-      }
+      _awaitingVerifiedPayment = true;
+      _isLoading = false;
+      _loadError = null;
     });
   }
 }

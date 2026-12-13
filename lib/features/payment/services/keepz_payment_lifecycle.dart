@@ -2,10 +2,11 @@
 /// Neither a hosted page nor an app-link can declare an order paid.
 class KeepzPaymentLifecycle {
   final Future<String?> Function() readPaymentStatus;
+  final bool verifyCancelHint;
   bool _checking = false;
   bool _completed = false;
 
-  KeepzPaymentLifecycle({required this.readPaymentStatus});
+  KeepzPaymentLifecycle({required this.readPaymentStatus, this.verifyCancelHint = false});
 
   bool get isChecking => _checking;
   bool get isCompleted => _completed;
@@ -15,13 +16,13 @@ class KeepzPaymentLifecycle {
     if (_completed || _checking) {
       return null;
     }
-    if (terminalHint == 'cancel') {
+    if (terminalHint == 'cancel' && !verifyCancelHint) {
       _completed = true;
       return 'cancel';
     }
     if (terminalHint != null &&
         terminalHint != 'success' &&
-        terminalHint != 'fail') {
+        terminalHint != 'fail' && terminalHint != 'cancel') {
       return null;
     }
 
@@ -54,6 +55,7 @@ class KeepzPaymentLifecycle {
   static String? backendStatus({
     required int? statusCode,
     required dynamic body,
+    bool confirmedFailureOnly = false,
   }) {
     if (statusCode != 200 || body is! Map) {
       return null;
@@ -67,7 +69,7 @@ class KeepzPaymentLifecycle {
     if (state == 'superseded') {
       return 'superseded';
     }
-    if (state == 'terminal' || state == 'ready' || state == 'absent') {
+    if (state == 'terminal' || (!confirmedFailureOnly && (state == 'ready' || state == 'absent'))) {
       return 'fail';
     }
     return null;

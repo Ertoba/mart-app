@@ -10,6 +10,29 @@ import 'package:sixam_mart/features/payment/services/keepz_order_payment_service
 import 'package:sixam_mart/features/payment/services/keepz_payment_lifecycle.dart';
 
 void main() {
+  test('order cancel return is not authoritative; decline stays recoverable', () async {
+    String? backend;
+    final lifecycle = KeepzPaymentLifecycle(
+      readPaymentStatus: () async => backend,
+      verifyCancelHint: true,
+    );
+    expect(await lifecycle.resolve(terminalHint: 'cancel'), isNull);
+    expect(lifecycle.isCompleted, isFalse);
+    backend = 'fail';
+    expect(await lifecycle.resolve(terminalHint: 'cancel'), 'fail');
+    expect(lifecycle.isCompleted, isTrue);
+  });
+
+  test('background status distinguishes an unconfirmed session from decline', () {
+    for (final state in ['ready', 'absent', 'active', 'unknown']) {
+      expect(KeepzPaymentLifecycle.backendStatus(statusCode: 200,
+        body: {'state': state}, confirmedFailureOnly: true), isNull);
+    }
+    expect(KeepzPaymentLifecycle.backendStatus(statusCode: 200,
+      body: {'state': 'terminal'}, confirmedFailureOnly: true), 'fail');
+    expect(KeepzPaymentLifecycle.backendStatus(statusCode: 200,
+      body: {'state': 'paid'}, confirmedFailureOnly: true), 'success');
+  });
   test('only a verified order failure is kept in the opt-in payment sheet', () {
     int recoveries = 0;
     void recover() { recoveries++; }

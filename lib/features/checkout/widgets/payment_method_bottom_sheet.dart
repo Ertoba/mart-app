@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:get/get.dart';
 import 'package:just_the_tooltip/just_the_tooltip.dart';
 import 'package:sixam_mart/common/widgets/custom_button.dart';
@@ -255,6 +256,7 @@ class _PaymentMethodBottomSheetState extends State<PaymentMethodBottomSheet> {
                                         title: option.title,
                                         isSelected: isSelected,
                                         assetImage: option.iconAsset,
+                                        showCardNetworkMarks: option.key == KeepzPaymentOption.card.key,
                                       );
                                     },
                                   ),
@@ -430,6 +432,7 @@ class _PaymentMethodBottomSheetState extends State<PaymentMethodBottomSheet> {
     required String title,
     String? image,
     String? assetImage,
+    bool showCardNetworkMarks = false,
     required bool isSelected,
     required Function? onTap,
     bool disablePayments = false,
@@ -448,7 +451,18 @@ class _PaymentMethodBottomSheetState extends State<PaymentMethodBottomSheet> {
           padding: const EdgeInsets.all(Dimensions.paddingSizeSmall),
           child: Row(children: [
 
-            assetImage != null
+            showCardNetworkMarks
+                ? Opacity(
+                    opacity: disablePayments ? 0.35 : 1,
+                    child: SvgPicture.asset(
+                      'assets/image/payment-card-networks.svg',
+                      width: 90,
+                      height: 40,
+                      fit: BoxFit.contain,
+                      semanticsLabel: 'Visa / Mastercard',
+                    ),
+                  )
+                : assetImage != null
                 ? SizedBox(
                     width: 40,
                     child: Opacity(

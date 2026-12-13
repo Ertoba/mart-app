@@ -1634,6 +1634,7 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
                         },
                     onUpdateVisitedHistory: (_, WebUri? url, _) {
                       _handleUrl(url?.toString());
+                      _monitorOrderPayment();
                     },
                     onReceivedError: (_, request, error) {
                       if (request.isForMainFrame == true) {

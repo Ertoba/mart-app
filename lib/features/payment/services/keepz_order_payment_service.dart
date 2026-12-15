@@ -15,6 +15,57 @@ class KeepzOrderActionResult {
 }
 
 class KeepzOrderPaymentService {
+  static const _cardsUri = '/api/v1/customer/keepz-cards';
+
+  static Future<Map<String, dynamic>?> savedCards(String orderId) async {
+    final response = await Get.find<ApiClient>().getData(
+      '$_cardsUri?order_id=$orderId', handleError: false,
+    );
+    final body = response.body;
+    if (response.statusCode != 200 || body is! Map<String, dynamic> ||
+        body['enabled'] != true || body['amount'] is! num ||
+        body['currency'] is! String || body['cards'] is! List) {
+      return null;
+    }
+    return body;
+  }
+
+  static Future<bool> forgetCard(String cardId) async {
+    final response = await Get.find<ApiClient>().deleteData(
+      '$_cardsUri/$cardId', handleError: false,
+    );
+    return response.statusCode == 204;
+  }
+
+  static Future<Map<String, dynamic>> cardIntent({
+    required String orderId,
+    required bool save,
+    String? cardId,
+    num? amount,
+    String? currency,
+  }) async {
+    final response = await Get.find<ApiClient>().postData(
+      '/api/v1/customer/order-payment/$orderId/intent',
+      <String, dynamic>{
+        'payment_platform': 'app',
+        if (save) 'save_card': true,
+        'saved_card_id': ?cardId,
+        if (cardId != null) 'expected_amount': amount,
+        if (cardId != null) 'expected_currency': currency,
+      },
+      handleError: false,
+    );
+    final body = response.body;
+    if (body is! Map<String, dynamic> || body['order_id'].toString() != orderId) {
+      throw 'გადახდის დაწყება ვერ დადასტურდა. გადაამოწმე შეკვეთის სტატუსი.';
+    }
+    if (body['state'] == 'paid' || response.statusCode == 202) return body;
+    if (response.statusCode != 200) {
+      throw 'ბარათით გადახდა ვერ დაიწყო. გადაამოწმე შეკვეთის სტატუსი.';
+    }
+    return body;
+  }
+
   static Future<KeepzOrderActionResult> prepareRetry({
     required String orderId,
     required String guestId,

@@ -20,6 +20,7 @@ import 'package:sixam_mart/features/payment/services/keepz_order_payment_service
 import 'package:sixam_mart/features/payment/services/keepz_payment_lifecycle.dart';
 import 'package:sixam_mart/features/splash/controllers/splash_controller.dart';
 import 'package:sixam_mart/helper/address_helper.dart';
+import 'package:sixam_mart/helper/auth_helper.dart';
 import 'package:sixam_mart/helper/route_helper.dart';
 import 'package:sixam_mart/util/app_constants.dart';
 import 'package:sixam_mart/util/dimensions.dart';
@@ -241,6 +242,9 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
   bool _checkingStatus = false;
   bool _startingAttempt = false;
   bool _replaceVerifiedFailure = false;
+  bool _savedCardPending = false;
+  bool _removingCard = false;
+  Map<String, dynamic>? _cardChoices;
   final KeepzHostedDeclineReopen _declineReopen = KeepzHostedDeclineReopen();
 
   KeepzPaymentOption get _selectedOption =>
@@ -252,8 +256,28 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_startSelectedPayment());
+      unawaited(_loadCardChoices());
     });
+  }
+
+  Future<void> _loadCardChoices() async {
+    if (!mounted) return;
+    if (AuthHelper.isLoggedIn() && widget.orderModel.userId != 0 &&
+        !widget.createAccount && ['hosted', 'card'].contains(_selectedOption.flow)) {
+      Map<String, dynamic>? choices;
+      try {
+        choices = await KeepzOrderPaymentService.savedCards(widget.orderModel.id.toString())
+            .timeout(const Duration(seconds: 4));
+      } catch (_) {
+        // The existing one-time payment is still available.
+      }
+      if (!mounted) return;
+      if (choices != null && (choices['amount'] as num) > 0) {
+        setState(() => _cardChoices = choices);
+        return;
+      }
+    }
+    await _startSelectedPayment();
   }
 
   @override
@@ -269,11 +293,17 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
     }
   }
 
-  Future<void> _startSelectedPayment() async {
+  Future<void> _startSelectedPayment({bool saveCard = false, String? savedCardId}) async {
     if (!mounted || _startingAttempt || _checkingStatus) {
       return;
     }
+    if (_savedCardPending) {
+      await _resolveExternalPayment();
+      return;
+    }
     _startingAttempt = true;
+    final choices = _cardChoices;
+    if (choices != null) setState(() => _cardChoices = null);
     final bool replaceFailedAttempt = _replaceVerifiedFailure;
     final KeepzPaymentOption option = replaceFailedAttempt ? KeepzPaymentOption.card : _selectedOption;
 
@@ -298,10 +328,31 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
         throw preparation.message;
       }
 
-      final KeepzPaymentIntent intent = await _fetchIntent(
-        flow: option.flow,
-        provider: option.provider,
-      );
+      final KeepzPaymentIntent intent;
+      if (saveCard || savedCardId != null) {
+        final result = await KeepzOrderPaymentService.cardIntent(
+          orderId: widget.orderModel.id.toString(), save: saveCard,
+          cardId: savedCardId, amount: choices?['amount'] as num?,
+          currency: choices?['currency'] as String?,
+        );
+        if (!mounted) return;
+        if (result['state'] == 'paid') {
+          Navigator.of(context).pop('success');
+          return;
+        }
+        if (result['state'] == 'pending') {
+          setState(() {
+            _savedCardPending = true;
+            _awaitingExternalPayment = true;
+            _isLoading = false;
+            _statusMessage = 'გადახდა მოწმდება. შეგიძლია გადაამოწმო სტატუსი.';
+          });
+          return;
+        }
+        intent = KeepzPaymentIntent.fromJson(result);
+      } else {
+        intent = await _fetchIntent(flow: option.flow, provider: option.provider);
+      }
 
       if (!mounted) {
         return;
@@ -338,6 +389,7 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
       }
     } finally {
       _startingAttempt = false;
+      if (mounted && _savedCardPending) unawaited(_resolveExternalPayment());
     }
   }
 
@@ -349,6 +401,7 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
     setState(() {
       _hostedUrl = null;
       _replaceVerifiedFailure = true;
+      _savedCardPending = false;
       _awaitingExternalPayment = false;
       _checkingStatus = false;
       _isLoading = reopen;
@@ -519,9 +572,68 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
     return 'გადახდა ვერ შესრულდა';
   }
 
+  Future<void> _forgetSavedCard(String id) async {
+    if (_removingCard) return;
+    setState(() => _removingCard = true);
+    try {
+      final removed = await KeepzOrderPaymentService.forgetCard(id);
+      if (!mounted) return;
+      if (!removed) {
+        showCustomSnackBar('ბარათის წაშლა ვერ მოხერხდა');
+        return;
+      }
+      final choices = _cardChoices;
+      if (choices != null) {
+        setState(() => _cardChoices = {
+          ...choices,
+          'cards': (choices['cards'] as List)
+              .where((card) => card is Map && card['id'] != id).toList(),
+        });
+      }
+    } catch (_) {
+      if (mounted) showCustomSnackBar('ბარათის წაშლა ვერ მოხერხდა');
+    } finally {
+      if (mounted) setState(() => _removingCard = false);
+    }
+  }
+
+  Widget _buildCardChoices(Map<String, dynamic> choices) {
+    final amount = '${(choices['amount'] as num).toStringAsFixed(2)} ${choices['currency']}';
+    final cards = (choices['cards'] as List).whereType<Map<String, dynamic>>();
+    return SafeArea(child: SingleChildScrollView(
+      padding: const EdgeInsets.all(Dimensions.paddingSizeLarge),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('გადახდა · $amount', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: Dimensions.paddingSizeDefault),
+        for (final card in cards)
+          if (card['id'] is String && card['last_four'] is String)
+            ListTile(
+              leading: const Icon(Icons.credit_card),
+              title: Text('${card['brand'] ?? 'ბარათი'} •••• ${card['last_four']}'),
+              subtitle: Text('გადახდა · $amount'),
+              onTap: _removingCard ? null : () => _startSelectedPayment(savedCardId: card['id'] as String),
+              trailing: IconButton(
+                tooltip: 'ბარათის წაშლა', icon: const Icon(Icons.delete_outline),
+                onPressed: _removingCard ? null : () => _forgetSavedCard(card['id'] as String),
+              ),
+            ),
+        FilledButton(
+          onPressed: _removingCard ? null : () => _startSelectedPayment(),
+          child: const Text('გაგრძელება Keepz-ით'),
+        ),
+        OutlinedButton(
+          onPressed: _removingCard ? null : () => _startSelectedPayment(saveCard: true),
+          child: const Text('ახალი ბარათით გადახდა და დამახსოვრება'),
+        ),
+      ]),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     // Only the content changes; the opaque modal surface stays mounted.
+    final choices = _cardChoices;
+    if (choices != null) return _keepzSheetSurface(context, child: _buildCardChoices(choices));
     return _keepzSheetSurface(context,
       child: _hostedUrl != null
           ? _KeepzWebViewSheet(

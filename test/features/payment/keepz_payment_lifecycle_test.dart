@@ -10,6 +10,17 @@ import 'package:sixam_mart/features/payment/services/keepz_order_payment_service
 import 'package:sixam_mart/features/payment/services/keepz_payment_lifecycle.dart';
 
 void main() {
+  test('checkout order return is a neutral signal and is separate from wallet', () async {
+    int signals = 0;
+    final subscription = KeepzOrderReturn.events.listen((_) => signals++);
+    expect(KeepzOrderReturn.consume(Uri.parse('mili-customer://payment-return/wallet')), isFalse);
+    expect(KeepzOrderReturn.consume(Uri.parse('${KeepzOrderReturn.url}?flag=success')), isFalse);
+    expect(KeepzOrderReturn.consume(Uri.parse(KeepzOrderReturn.url)), isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(signals, 1);
+    await subscription.cancel();
+  });
+
   test('order cancel return is not authoritative; decline stays recoverable', () async {
     String? backend;
     final lifecycle = KeepzPaymentLifecycle(

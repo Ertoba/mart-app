@@ -103,6 +103,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="mili-customer" android:host="payment-return" android:path="/wallet" />
+                <data android:path="/checkout-order" />
             </intent-filter>
 
             <intent-filter android:autoVerify="true">

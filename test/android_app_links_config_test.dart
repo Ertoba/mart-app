@@ -116,12 +116,12 @@ void main() {
     },
   );
 
-  test('the separate native wallet filter only matches the exact return path', () {
+  test('the separate native payment filter only matches the two return paths', () {
     final filter = _blocks(main, 'intent-filter').singleWhere(
       (entry) => _values(entry, 'data', 'android:scheme').contains('mili-customer'),
     );
     expect(_values(filter, 'data', 'android:host'), {'payment-return'});
-    expect(_values(filter, 'data', 'android:path'), {'/wallet'});
+    expect(_values(filter, 'data', 'android:path'), {'/wallet', '/checkout-order'});
     expect(_matchesAppLink(filter, Uri.parse('mili-customer://payment-return/order')), isFalse);
   });
 

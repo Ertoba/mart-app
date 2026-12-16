@@ -244,6 +244,8 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
   bool _startingAttempt = false;
   bool _replaceVerifiedFailure = false;
   final KeepzHostedDeclineReopen _declineReopen = KeepzHostedDeclineReopen();
+  Timer? _bankReturnChecks;
+  StreamSubscription<void>? _orderReturns;
 
   KeepzPaymentOption get _selectedOption =>
       KeepzPaymentOption.fromKey(widget.keepzMethodKey) ??
@@ -253,6 +255,9 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _orderReturns = KeepzOrderReturn.events.listen((_) {
+      if (_hostedUrl == null && _awaitingExternalPayment) _beginBankReturn();
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_startSelectedPayment());
     });
@@ -260,6 +265,8 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
 
   @override
   void dispose() {
+    _bankReturnChecks?.cancel();
+    _orderReturns?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -267,7 +274,7 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _awaitingExternalPayment) {
-      unawaited(_resolveExternalPayment());
+      _beginBankReturn();
     }
   }
 
@@ -384,9 +391,7 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
       queryParameters['keepz_provider'] = provider;
     }
 
-    if (GetPlatform.isIOS) {
-      queryParameters['callback'] = _buildIosPaymentReturnUrl();
-    }
+    queryParameters['native_keepz_order_return'] = '1';
 
     final Uri uri = Uri.parse(
       '${AppConstants.baseUrl}/payment-mobile/keepz-intent',
@@ -426,24 +431,23 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
     }
   }
 
-  String _buildIosPaymentReturnUrl() {
-    return Uri(
-      scheme: AppConstants.customerPaymentReturnScheme,
-      host: 'payment-return',
-      path: '/order',
-      queryParameters: <String, String>{
-        'id': widget.orderModel.id.toString(),
-        'contact_number': widget.contactNumber,
-        'create_account': widget.createAccount.toString(),
-        'guest_id': widget.createAccount
-            ? (widget.createUserId?.toString() ?? widget.guestId)
-            : widget.guestId,
-      },
-    ).toString();
+  void _beginBankReturn() {
+    if (!mounted || !_awaitingExternalPayment || (_bankReturnChecks?.isActive ?? false)) return;
+    unawaited(_resolveExternalPayment());
+    int checks = 0;
+    _bankReturnChecks = Timer.periodic(const Duration(seconds: 3), (timer) {
+      if (!mounted || !_awaitingExternalPayment || ++checks > 12) {
+        timer.cancel();
+        return;
+      }
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+        unawaited(_resolveExternalPayment());
+      }
+    });
   }
 
   Future<void> _resolveExternalPayment() async {
-    if (_checkingStatus || _startingAttempt) {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true || _checkingStatus || _startingAttempt) {
       return;
     }
 
@@ -451,14 +455,21 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
       _checkingStatus = true;
     });
 
-    final String? status =
-        await KeepzPaymentLauncher._readClosedOrderPaymentStatus(
-          orderId: widget.orderModel.id.toString(),
-          guestId: widget.guestId,
-          confirmedFailureOnly: true,
-        );
+    String? status;
+    try {
+      status = await KeepzPaymentLauncher._readClosedOrderPaymentStatus(
+        orderId: widget.orderModel.id.toString(),
+        guestId: widget.guestId,
+        confirmedFailureOnly: true,
+        singleCheck: true,
+      );
+    } catch (_) {
+      // A network error is not a decline. Allow the next check to recover.
+    }
 
-    if (!mounted) {
+    if (!mounted) return;
+    if (ModalRoute.of(context)?.isCurrent != true) {
+      setState(() => _checkingStatus = false);
       return;
     }
 
@@ -470,13 +481,10 @@ class _KeepzBottomSheetFlowState extends State<_KeepzBottomSheetFlow>
       return;
     }
 
-    showCustomSnackBar(
-      'გადახდა ჯერ არ დადასტურებულა. სტატუსი მოგვიანებით გადაამოწმე.',
-    );
-
     if (mounted) {
       setState(() {
         _checkingStatus = false;
+        _statusMessage = 'გადახდა ჯერ არ დადასტურებულა. ხელახლა ნუ გადაიხდი.';
       });
     }
   }
@@ -571,6 +579,7 @@ class _KeepzNativePaymentScreenState extends State<KeepzNativePaymentScreen>
   bool _awaitingExternalPayment = false;
   bool _checkingStatus = false;
   bool _autoStarted = false;
+  StreamSubscription<void>? _legacyOrderReturns;
   bool _preparingSheetOpen = false;
   double? _maximumCodOrderAmount;
 
@@ -582,6 +591,9 @@ class _KeepzNativePaymentScreenState extends State<KeepzNativePaymentScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _legacyOrderReturns = KeepzOrderReturn.events.listen((_) {
+      if (_awaitingExternalPayment) unawaited(_resolveClosedOrderPayment());
+    });
     _initData();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_startSelectedPayment());
@@ -590,6 +602,7 @@ class _KeepzNativePaymentScreenState extends State<KeepzNativePaymentScreen>
 
   @override
   void dispose() {
+    _legacyOrderReturns?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -779,9 +792,7 @@ class _KeepzNativePaymentScreenState extends State<KeepzNativePaymentScreen>
       queryParameters['is_foreign'] = 'false';
     }
 
-    if (GetPlatform.isIOS) {
-      queryParameters['callback'] = _buildIosPaymentReturnUrl();
-    }
+    queryParameters['native_keepz_order_return'] = '1';
 
     final Uri uri = Uri.parse(
       '${AppConstants.baseUrl}/payment-mobile/keepz-intent',
@@ -835,11 +846,13 @@ class _KeepzNativePaymentScreenState extends State<KeepzNativePaymentScreen>
       enableDrag: false,
       builder: (BuildContext context) {
         return _KeepzWebViewSheet(
+              monitorOrderReturn: true,
           initialUrl: url,
           resolvePaymentStatus: () =>
               KeepzPaymentLauncher._readClosedOrderPaymentStatus(
                 orderId: widget.orderModel.id.toString(),
                 guestId: widget.guestId,
+                confirmedFailureOnly: true,
               ),
         );
       },
@@ -971,22 +984,6 @@ class _KeepzNativePaymentScreenState extends State<KeepzNativePaymentScreen>
         );
       },
     ).whenComplete(controller.dispose);
-  }
-
-  String _buildIosPaymentReturnUrl() {
-    return Uri(
-      scheme: AppConstants.customerPaymentReturnScheme,
-      host: 'payment-return',
-      path: '/order',
-      queryParameters: <String, String>{
-        'id': widget.orderModel.id.toString(),
-        'contact_number': widget.contactNumber,
-        'create_account': widget.createAccount.toString(),
-        'guest_id': widget.createAccount
-            ? (widget.createUserId?.toString() ?? widget.guestId)
-            : widget.guestId,
-      },
-    ).toString();
   }
 
   Future<void> _resolveClosedOrderPayment() async {
@@ -1413,6 +1410,7 @@ class _KeepzWebViewSheet extends StatefulWidget {
   final ValueChanged<String>? onVerifiedFailure;
   final bool embeddedInOrderSheet;
   final bool monitorWalletReturn;
+  final bool monitorOrderReturn;
 
   const _KeepzWebViewSheet({
     super.key,
@@ -1421,6 +1419,7 @@ class _KeepzWebViewSheet extends StatefulWidget {
     this.onVerifiedFailure,
     this.embeddedInOrderSheet = false,
     this.monitorWalletReturn = false,
+    this.monitorOrderReturn = false,
   });
 
   @override
@@ -1439,6 +1438,8 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
   bool _awaitingVerifiedPayment = false;
   Timer? _statusMonitor;
   StreamSubscription<void>? _walletReturns;
+  StreamSubscription<void>? _hostedOrderReturns;
+  bool get _observesOrderReturn => widget.embeddedInOrderSheet || widget.monitorOrderReturn;
   int _statusChecks = 0;
   late final KeepzPaymentLifecycle _paymentLifecycle;
   String? _loadError;
@@ -1453,6 +1454,9 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
       readPaymentStatus: () async => widget.resolvePaymentStatus?.call(),
       verifyCancelHint: widget.embeddedInOrderSheet,
     );
+    if (_observesOrderReturn) {
+      _hostedOrderReturns = KeepzOrderReturn.events.listen((_) => _onHostedOrderReturn());
+    }
     if (widget.monitorWalletReturn) {
       _walletReturns = WalletKeepzPayment.returns.listen((_) => _beginWalletReturn());
     }
@@ -1486,6 +1490,7 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
   void dispose() {
     _statusMonitor?.cancel();
     _walletReturns?.cancel();
+    _hostedOrderReturns?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -1520,9 +1525,15 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
     });
   }
 
+  void _onHostedOrderReturn() {
+    if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+    _monitorOrderPayment();
+    unawaited(_resolvePaymentStatus());
+  }
+
   // Observe authoritative status even if the hosted decline has no callback URL.
   void _monitorOrderPayment() {
-    if (!widget.embeddedInOrderSheet || _handledTerminalUrl || (_statusMonitor?.isActive ?? false)) return;
+    if (!_observesOrderReturn || _handledTerminalUrl || (_statusMonitor?.isActive ?? false)) return;
     _statusChecks = 0;
     _statusMonitor = Timer.periodic(const Duration(seconds: 4), (timer) {
       if (!mounted || _handledTerminalUrl || _statusChecks >= 12) {
@@ -1668,6 +1679,10 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
                           final Uri? uri = Uri.tryParse(
                             webUri?.toString() ?? '',
                           );
+                          if (_observesOrderReturn && uri != null && KeepzOrderReturn.matches(uri)) {
+                            if (navigationAction.isForMainFrame == true) _onHostedOrderReturn();
+                            return NavigationActionPolicy.CANCEL;
+                          }
                           if (widget.monitorWalletReturn && uri != null &&
                               WalletKeepzPayment.isReturn(uri)) {
                             if (navigationAction.isForMainFrame == true) _beginWalletReturn();

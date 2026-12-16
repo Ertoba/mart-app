@@ -1,3 +1,4 @@
+import 'package:sixam_mart/features/payment/services/keepz_payment_lifecycle.dart';
 import 'package:sixam_mart/features/wallet/domain/models/wallet_keepz_payment.dart';
 import 'dart:async';
 import 'dart:ui';
@@ -149,7 +150,7 @@ class _MyAppState extends State<MyApp> {
     // Listen for any subsequent incoming links
     _appLinks.uriLinkStream.listen((Uri? uri) {
       if (uri != null) {
-        if (WalletKeepzPayment.consumeReturn(uri)) return;
+        if (WalletKeepzPayment.consumeReturn(uri) || KeepzOrderReturn.consume(uri)) return;
         if (kDebugMode) {
           print('=======Received URI: $uri and previous deeplinkRoute: ${Get.find<SplashController>().deeplinkRoute}');
         }

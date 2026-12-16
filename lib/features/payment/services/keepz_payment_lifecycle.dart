@@ -1,3 +1,5 @@
+import 'dart:async';
+
 /// Resolves callback hints against the authoritative Backend payment state.
 /// Neither a hosted page nor an app-link can declare an order paid.
 class KeepzPaymentLifecycle {
@@ -170,4 +172,19 @@ class KeepzHostedDeclineReopen {
   }
 
   void armAfterUserRetry() => _used = false;
+}
+
+ 
+/// A bank/browser return resumes verification; it carries no order or status.
+class KeepzOrderReturn {
+  static const String url = 'mili-customer://payment-return/checkout-order';
+  static final StreamController<void> _events = StreamController<void>.broadcast();
+  static Stream<void> get events => _events.stream;
+
+  static bool matches(Uri uri) => uri.toString() == url;
+  static bool consume(Uri uri) {
+    if (!matches(uri)) return false;
+    _events.add(null);
+    return true;
+  }
 }

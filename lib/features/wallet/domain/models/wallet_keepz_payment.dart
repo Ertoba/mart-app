@@ -1,5 +1,19 @@
+import 'dart:async';
+
 /// Capability-gated native wallet flow. No redirect can declare a wallet paid.
 class WalletKeepzPayment {
+  static const String returnUri = 'mili-customer://payment-return/wallet';
+  static final StreamController<void> _returns = StreamController<void>.broadcast();
+  static Stream<void> get returns => _returns.stream;
+
+  static bool isReturn(Uri uri) => uri.toString() == returnUri;
+
+  static bool consumeReturn(Uri uri) {
+    if (!isReturn(uri)) return false;
+    _returns.add(null);
+    return true;
+  }
+
   final String paymentId;
   final String redirectUrl;
 

@@ -1,3 +1,4 @@
+import 'package:sixam_mart/features/wallet/domain/models/wallet_keepz_payment.dart';
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
@@ -76,6 +77,7 @@ class KeepzPaymentLauncher {
       builder: paymentContentBuilder ?? (BuildContext context) => _KeepzWebViewSheet(
         initialUrl: initialUrl,
         resolvePaymentStatus: resolvePaymentStatus,
+        monitorWalletReturn: true,
       ),
     );
   }
@@ -1410,6 +1412,7 @@ class _KeepzWebViewSheet extends StatefulWidget {
   final Future<String?> Function()? resolvePaymentStatus;
   final ValueChanged<String>? onVerifiedFailure;
   final bool embeddedInOrderSheet;
+  final bool monitorWalletReturn;
 
   const _KeepzWebViewSheet({
     super.key,
@@ -1417,6 +1420,7 @@ class _KeepzWebViewSheet extends StatefulWidget {
     this.resolvePaymentStatus,
     this.onVerifiedFailure,
     this.embeddedInOrderSheet = false,
+    this.monitorWalletReturn = false,
   });
 
   @override
@@ -1434,6 +1438,7 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
   bool _checkingReturnStatus = false;
   bool _awaitingVerifiedPayment = false;
   Timer? _statusMonitor;
+  StreamSubscription<void>? _walletReturns;
   int _statusChecks = 0;
   late final KeepzPaymentLifecycle _paymentLifecycle;
   String? _loadError;
@@ -1448,6 +1453,9 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
       readPaymentStatus: () async => widget.resolvePaymentStatus?.call(),
       verifyCancelHint: widget.embeddedInOrderSheet,
     );
+    if (widget.monitorWalletReturn) {
+      _walletReturns = WalletKeepzPayment.returns.listen((_) => _beginWalletReturn());
+    }
     _pullToRefreshController =
         GetPlatform.isWeb ||
             !<TargetPlatform>{
@@ -1477,6 +1485,7 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
   @override
   void dispose() {
     _statusMonitor?.cancel();
+    _walletReturns?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -1485,8 +1494,30 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _monitorOrderPayment();
     if (state == AppLifecycleState.resumed && _externalAppOpened) {
-      unawaited(_resolvePaymentAfterExternalReturn());
+      if (widget.monitorWalletReturn) {
+        _beginWalletReturn();
+      } else {
+        unawaited(_resolvePaymentAfterExternalReturn());
+      }
     }
+  }
+
+  void _beginWalletReturn() {
+    if (!mounted || _handledTerminalUrl) return;
+    _externalAppOpened = false;
+    if (_statusMonitor?.isActive ?? false) return;
+    unawaited(_resolvePaymentStatus());
+    int checks = 0;
+    _statusMonitor = Timer.periodic(const Duration(seconds: 3), (timer) {
+      if (!mounted || _handledTerminalUrl || ++checks > 12) {
+        timer.cancel();
+        return;
+      }
+      if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        unawaited(_resolvePaymentStatus(showPendingMessage: false));
+      }
+    });
   }
 
   // Observe authoritative status even if the hosted decline has no callback URL.
@@ -1637,6 +1668,11 @@ class _KeepzWebViewSheetState extends State<_KeepzWebViewSheet>
                           final Uri? uri = Uri.tryParse(
                             webUri?.toString() ?? '',
                           );
+                          if (widget.monitorWalletReturn && uri != null &&
+                              WalletKeepzPayment.isReturn(uri)) {
+                            if (navigationAction.isForMainFrame == true) _beginWalletReturn();
+                            return NavigationActionPolicy.CANCEL;
+                          }
                           if (uri != null &&
                               !<String>{
                                 'http',

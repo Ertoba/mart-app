@@ -14,6 +14,17 @@ void main() {
         baseUrl: 'https://mili.ge',
       );
 
+  test('native wallet return only emits a wake-up for the exact URL', () async {
+    int events = 0;
+    final subscription = WalletKeepzPayment.returns.listen((_) => events++);
+    expect(WalletKeepzPayment.consumeReturn(Uri.parse('mili-customer://payment-return/order')), isFalse);
+    expect(WalletKeepzPayment.consumeReturn(Uri.parse('${WalletKeepzPayment.returnUri}?flag=success')), isFalse);
+    expect(WalletKeepzPayment.consumeReturn(Uri.parse(WalletKeepzPayment.returnUri)), isTrue);
+    await Future<void>.delayed(Duration.zero);
+    expect(events, 1);
+    await subscription.cancel();
+  });
+
   test('new wallet capability opens only its exact Keepz request', () {
     final payment = parse({
       'embedded_keepz_wallet': true,

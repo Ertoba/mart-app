@@ -26,6 +26,7 @@ class WalletRepository implements WalletRepositoryInterface{
         "payment_platform": GetPlatform.isWeb ? 'web' : 'app',
         // Native checkout observes HTTPS callbacks inside the embedded WebView.
         "callback": GetPlatform.isWeb ? '$protocol//$hostname${RouteHelper.wallet}' : null,
+        if (!GetPlatform.isWeb && paymentMethod == 'keepz') "native_keepz_return": true,
       }
     );
   }

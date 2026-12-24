@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:sixam_mart/common/widgets/custom_image.dart';
 import 'package:sixam_mart/helper/image_cache_helper.dart';
-import 'package:sixam_mart/util/images.dart';
 
 class ChatAvatarWidget extends StatelessWidget {
   final bool isAdmin;
@@ -14,7 +13,7 @@ class ChatAvatarWidget extends StatelessWidget {
   Widget build(BuildContext context) {
     // The admin is not a user, so there is no picture to fetch — the app stands for it.
     if(isAdmin) {
-      return ClipOval(child: Image.asset(Images.logo, height: size, width: size, fit: BoxFit.contain));
+      return ClipOval(child: Image.asset('assets/image/logo_mark.png', height: size, width: size, fit: BoxFit.contain));
     }
 
     return ClipOval(child: CustomImage(

@@ -107,7 +107,9 @@ class OrderStatusHistorySheet extends StatelessWidget {
     final happyPathSteps = [
       _HistoryStep(
         label: 'delivered'.tr,
-        description: 'will_enjoy_your_food'.tr,
+        description: order.moduleType == 'ecommerce'
+            ? 'order_history_technology_delivered'.tr
+            : 'will_enjoy_your_food'.tr,
         timestamp: _resolveOwnTimestamp(order.delivered, 'delivered', order),
       ),
       _HistoryStep(

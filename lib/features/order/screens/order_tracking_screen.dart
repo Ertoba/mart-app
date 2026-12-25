@@ -14,6 +14,7 @@ import 'package:sixam_mart/features/chat/domain/models/conversation_model.dart';
 import 'package:sixam_mart/features/order/controllers/order_controller.dart';
 import 'package:sixam_mart/features/order/domain/models/order_model.dart';
 import 'package:sixam_mart/features/order/helper/route_polyline.dart';
+import 'package:sixam_mart/features/order/helper/order_tracking_snapshot.dart';
 import 'package:sixam_mart/features/order/widgets/route_status_indicator.dart';
 import 'package:sixam_mart/helper/auth_helper.dart';
 import 'package:sixam_mart/helper/marker_helper.dart';
@@ -52,21 +53,34 @@ class OrderTrackingScreenState extends State<OrderTrackingScreen>
   bool showChatPermission = true;
   bool isHovered = false;
   late final RoutePolylineController _route;
+  late final OrderTrackingSnapshot _snapshot;
   Future<List<BitmapDescriptor>>? _markerIcons;
   int _markerGeneration = 0;
   int _riderGeneration = 0;
   String? _markerKey;
   bool _polling = false;
 
+  OrderModel? get _trackedOrder {
+    final order = _snapshot.order;
+    return order?.id.toString() == widget.orderID ? order : null;
+  }
+
+  Future<void> _refreshTrackingSnapshot() async {
+    final changed = await _snapshot.refresh(() async {
+      final response = await Get.find<OrderController>().orderServiceInterface.trackOrder(
+        widget.orderID,
+        AuthHelper.isLoggedIn() ? null : AuthHelper.getGuestId(),
+        contactNumber: widget.contactNumber,
+      );
+      if (response.statusCode != 200 || response.body is! Map) return null;
+      return OrderModel.fromJson(Map<String, dynamic>.from(response.body as Map));
+    });
+    if (mounted && changed) setState(() {});
+  }
+
   void _loadData() async {
     // An existing order route must not wait for GPS permission or a GPS fix.
-    await Get.find<OrderController>().trackOrder(
-      widget.orderID,
-      null,
-      true,
-      contactNumber: widget.contactNumber,
-    );
-
+    await _refreshTrackingSnapshot();
     if (!mounted) return;
     _loadRoute();
     if (Get.find<SplashController>().configModel?.websocketEnabled == true) {
@@ -77,21 +91,16 @@ class OrderTrackingScreenState extends State<OrderTrackingScreen>
   }
 
   void _trackWithPusher() {
+    final order = _trackedOrder;
     bool canTrackDeliveryman =
-        Get.find<OrderController>().trackModel?.orderStatus != 'delivered' &&
-        Get.find<OrderController>().trackModel?.orderStatus != 'failed' &&
-        Get.find<OrderController>().trackModel?.orderStatus != 'canceled';
-    if (Get.find<OrderController>().trackModel != null &&
-        Get.find<OrderController>().trackModel!.deliveryMan != null &&
-        canTrackDeliveryman) {
-      Get.find<OrderController>().timerTrackOrder(
-        widget.orderID.toString(),
-        contactNumber: widget.contactNumber,
-      );
+        order?.orderStatus != 'delivered' &&
+        order?.orderStatus != 'failed' &&
+        order?.orderStatus != 'canceled';
+    if (order != null && order.deliveryMan != null && canTrackDeliveryman) {
+      _refreshTrackingSnapshot();
 
       PusherHelper().pusherDriverStatus(
-        deliverymanId: Get.find<OrderController>().trackModel!.deliveryMan!.id
-            .toString(),
+        deliverymanId: order.deliveryMan!.id.toString(),
         onLocationReceived: (RecordLocationBodyModel dmLocation) {
           updateDeliverymanMarker(dmLocation);
         },
@@ -109,13 +118,10 @@ class OrderTrackingScreenState extends State<OrderTrackingScreen>
       if (_polling) return;
       _polling = true;
       try {
-        await Get.find<OrderController>().timerTrackOrder(
-          widget.orderID.toString(),
-          contactNumber: widget.contactNumber,
-        );
+        await _refreshTrackingSnapshot();
         if (!mounted) return;
         await _refreshMap();
-        final status = Get.find<OrderController>().trackModel?.orderStatus;
+        final status = _trackedOrder?.orderStatus;
         if (status == 'delivered' ||
             status == 'failed' ||
             status == 'canceled') {
@@ -130,6 +136,7 @@ class OrderTrackingScreenState extends State<OrderTrackingScreen>
   @override
   void initState() {
     super.initState();
+    _snapshot = OrderTrackingSnapshot(widget.orderID);
     _route = RoutePolylineController(
       fetch: Get.find<OrderController>()
           .orderServiceInterface
@@ -152,6 +159,7 @@ class OrderTrackingScreenState extends State<OrderTrackingScreen>
 
   @override
   void dispose() {
+    _snapshot.dispose();
     _route.dispose();
     _controller?.dispose();
     _timer?.cancel();
@@ -171,10 +179,10 @@ class OrderTrackingScreenState extends State<OrderTrackingScreen>
     return Scaffold(
       appBar: CustomAppBar(title: 'order_tracking'.tr),
       endDrawer: const MenuDrawer(),endDrawerEnableOpenDragGesture: false,
-      body: GetBuilder<OrderController>(builder: (orderController) {
+      body: Builder(builder: (context) {
         OrderModel? track;
-        if(orderController.trackModel != null) {
-          track = orderController.trackModel;
+        if (_trackedOrder != null) {
+          track = _trackedOrder;
           _scheduleMapRefresh(track!);
 
           if(track.orderType != 'parcel') {
@@ -285,7 +293,7 @@ class OrderTrackingScreenState extends State<OrderTrackingScreen>
   ]);
 
   void _loadRoute({bool force = false}) {
-    final order = Get.find<OrderController>().trackModel;
+    final order = _trackedOrder;
     final endpoints = order == null
         ? null
         : OrderRouteEndpoints.fromOrder(order);
@@ -342,7 +350,7 @@ class OrderTrackingScreenState extends State<OrderTrackingScreen>
     AddressModel? currentAddress,
   }) async {
     final int generation = ++_markerGeneration;
-    final order = Get.find<OrderController>().trackModel;
+    final order = _trackedOrder;
     if (order == null || order.id.toString() != widget.orderID) return;
     final endpoints = OrderRouteEndpoints.fromOrder(order);
     _loadRoute();

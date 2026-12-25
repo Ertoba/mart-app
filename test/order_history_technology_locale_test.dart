@@ -23,7 +23,7 @@ void main() {
   test('order history labels are localized for all supported languages', () {
     expect(ka['order_handover'], 'შეკვეთა გადაეცა');
     expect(ka['out_for_delivery'], 'მზად არის მიწოდებისთვის');
-    expect(ka['order_history_technology_delivered'], 'გმადლობთ შეკვეთისთვის!');
+    expect(ka['order_history_technology_delivered'], 'ისიამოვნეთ შენაძენით!');
     for (final locale in ['ka', 'en', 'ru']) {
       expect(language(locale)['order_history_technology_delivered'], isNotEmpty);
     }

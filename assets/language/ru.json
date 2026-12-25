@@ -2468,6 +2468,7 @@
   "verify_and_continue": "Подтвердить и продолжить",
   "check_mail_to_verification": "Проверьте почту для проверки",
   "check_phone_to_verification": "Проверьте телефон для проверки",
+  "we_have_sent_a_verification_code_to_phone": "Мы отправили код подтверждения на",
   "we_have_sent_a_verification_code_to": "Мы отправили код подтверждения на",
   "your_otp_will_be_expired_within": "и срок действия вашего OTP истечет в течение",
   "resend_code_in": "Повторно отправить код в",

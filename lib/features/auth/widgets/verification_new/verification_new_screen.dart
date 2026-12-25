@@ -145,7 +145,7 @@ class VerificationNewScreenState extends State<VerificationNewScreen> {
                   'for_demo_purpose'.tr,
                   style: robotoRegular.copyWith(color: Theme.of(context).hintColor, fontSize: Dimensions.fontSizeDefault),
                 ) : RichText(text: TextSpan(children: [
-                  TextSpan(text: "${'we_have_sent_a_verification_code_to'.tr} ", style: robotoRegular.copyWith(color: Theme.of(context).hintColor, fontSize: Dimensions.fontSizeDefault)),
+                  TextSpan(text: "${((_email != null && _email!.isNotEmpty) ? 'we_have_sent_a_verification_code_to' : 'we_have_sent_a_verification_code_to_phone').tr} ", style: robotoRegular.copyWith(color: Theme.of(context).hintColor, fontSize: Dimensions.fontSizeDefault)),
                   TextSpan(text: contact, style: robotoMedium.copyWith(color: Theme.of(context).hintColor, fontSize: Dimensions.fontSizeDefault)),
                   // TextSpan(text: '\n${'your_otp_will_be_expired_within'.tr} ', style: robotoRegular.copyWith(color: Theme.of(context).hintColor, fontSize: Dimensions.fontSizeDefault)),
                   // TextSpan(text: '2_minutes'.tr, style: robotoMedium.copyWith(color: Theme.of(context).hintColor, fontSize: Dimensions.fontSizeDefault)),

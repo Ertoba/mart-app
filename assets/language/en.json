@@ -2359,6 +2359,7 @@
   "verify_and_continue": "Verify & Continue",
   "check_mail_to_verification": "Check Mail to Verification",
   "check_phone_to_verification": "Check Phone to Verification",
+  "we_have_sent_a_verification_code_to_phone": "We’ve sent a verification code to ",
   "we_have_sent_a_verification_code_to": "We’ve sent a verification code to ",
   "your_otp_will_be_expired_within": "& your OTP will be expired within",
   "2_minutes": "2 min",

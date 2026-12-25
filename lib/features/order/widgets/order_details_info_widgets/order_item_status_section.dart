@@ -15,15 +15,29 @@ class OrderItemStatusSection extends StatelessWidget {
 
   const OrderItemStatusSection({super.key, required this.order, required this.total});
 
+  static String orderTypeAndPaymentSummary(OrderModel order) {
+    final type = order.orderType == 'delivery'
+        ? 'home_delivery'.tr
+        : (order.orderType ?? '').tr;
+    final String paymentSummary;
+    if (order.paymentMethod == 'cash_on_delivery') {
+      paymentSummary = 'order_summary_cod_selected'.tr;
+    } else {
+      final payment = order.paymentMethod == 'wallet' ? 'wallet_payment'.tr
+          : order.paymentMethod == 'partial_payment' ? 'partial_payment'.tr
+          : order.paymentMethod == 'offline_payment' ? 'offline_payment'.tr
+          : 'digital_payment'.tr;
+      paymentSummary = order.paymentStatus == 'paid'
+          ? "${'paid_by'.tr} $payment"
+          : "${'payment_method'.tr}: $payment";
+    }
+    return "${'order_type_is'.tr} $type ${'and'.tr} $paymentSummary.";
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = StatusBadgeColors.resolve(context, order.orderStatus);
     final formatted = order.createdAt == null ? '' : DateFormat('d MMM, y h:mm a').format(DateTime.parse(order.createdAt!).toLocal());
-    final type = (order.orderType == 'delivery' ? 'home_delivery'.tr : order.orderType!.tr);
-    final payment = order.paymentMethod == 'cash_on_delivery' ? 'cash_on_delivery'.tr
-                  : order.paymentMethod == 'wallet' ? 'wallet_payment'.tr
-                  : order.paymentMethod == 'partial_payment' ? 'partial_payment'.tr
-                  : order.paymentMethod == 'offline_payment' ? 'offline_payment'.tr : 'digital_payment'.tr;
     return Column( mainAxisAlignment: MainAxisAlignment.start, crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         // Header Row
@@ -69,7 +83,7 @@ class OrderItemStatusSection extends StatelessWidget {
         ),
         // Order type and payment method
         Text(
-          '${'order_type_is'.tr.capitalize} $type & ${'paid_by'.tr} $payment.',
+          orderTypeAndPaymentSummary(order),
           style: robotoRegular.copyWith(
             fontSize: Dimensions.fontSizeSmall,
             color: Theme.of(context).disabledColor,

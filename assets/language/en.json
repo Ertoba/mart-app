@@ -1141,6 +1141,7 @@
   "sold_out": "Sold Out",
   "currently_your_zone_have_no_permission_to_place_any_order": "Currently your zone have no permission to place any order",
   "select_and_deliver": "Select and Deliver",
+  "order_summary_cod_selected": "Cash on delivery is selected",
   "paid_by": "Paid by",
   "offline_payment_note_line_one": "To pay offline you have to pay the bill from a option below",
   "offline_payment_note_line_two": "Save the necessary information that is necessary to identify or confirmation of the payment",

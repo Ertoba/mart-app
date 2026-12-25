@@ -1127,6 +1127,7 @@
   "sold_out": "გაყიდულია",
   "currently_your_zone_have_no_permission_to_place_any_order": "ამჟამად თქვენს ზონაში შეკვეთის განთავსება შეუძლებელია",
   "select_and_deliver": "აირჩიეთ და მიაწოდეთ",
+  "order_summary_cod_selected": "არჩეულია ადგილზე გადახდის მეთოდი",
   "paid_by": "გადახდილია",
   "offline_payment_note_line_one": "ოფლაინ გადახდისთვის გადაიხადეთ ანგარიში ქვემოთ მოყვანილი ვარიანტებიდან",
   "offline_payment_note_line_two": "შეინახეთ გადახდის დასადასტურებლად საჭირო ინფორმაცია",

@@ -15,6 +15,7 @@ import 'package:sixam_mart/features/order/domain/models/order_details_model.dart
 import 'package:sixam_mart/features/order/domain/models/order_model.dart';
 import 'package:sixam_mart/features/order/domain/models/reorder_response_model.dart';
 import 'package:sixam_mart/features/order/domain/services/order_service_interface.dart';
+import 'package:sixam_mart/features/order/helper/reorder_copy.dart';
 import 'package:sixam_mart/features/splash/controllers/splash_controller.dart';
 import 'package:sixam_mart/helper/route_helper.dart';
 import 'package:sixam_mart/helper/auth_helper.dart';
@@ -152,9 +153,11 @@ class OrderController extends GetxController implements GetxService {
     update();
 
     final CartController cartController = Get.find<CartController>();
+    String? matchingModuleType;
     if(Get.find<SplashController>().moduleList != null) {
       for(ModuleModel module in Get.find<SplashController>().moduleList!) {
         if(module.id == order.moduleId) {
+          matchingModuleType = order.moduleId == null ? null : module.moduleType;
           Get.find<SplashController>().setModule(module);
           break;
         }
@@ -172,7 +175,7 @@ class OrderController extends GetxController implements GetxService {
       Get.dialog(ConfirmationDialog(
         icon: Images.warning,
         title: 'are_you_sure_to_reset'.tr,
-        description: _resetCartDescription(order.moduleType),
+        description: reorderResetDescriptionKey(order.moduleType, matchingModuleType).tr,
         onYesPressed: () async {
           if(Get.isDialogOpen ?? false) Get.back();
           final bool removed = await cartController.removeStoreCart(storeId!);
@@ -185,16 +188,6 @@ class OrderController extends GetxController implements GetxService {
     }
 
     await _performReorder(orderId);
-  }
-
-  String _resetCartDescription(String? moduleType) {
-    bool showRestaurantText = true;
-    if(moduleType != null) {
-      try {
-        showRestaurantText = Get.find<SplashController>().getModuleConfig(moduleType).showRestaurantText ?? true;
-      } catch (_) {}
-    }
-    return showRestaurantText ? 'if_you_continue'.tr : 'if_you_continue_store'.tr;
   }
 
   Future<void> _performReorder(int orderId) async {

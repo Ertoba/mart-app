@@ -2525,7 +2525,7 @@
   "get_otp": "მიიღეთ OTP",
   "verify_and_continue": "გადამოწმება და გაგრძელება",
   "check_mail_to_verification": "შეამოწმეთ ფოსტა დადასტურებამდე",
-  "check_phone_to_verification": "შეამოწმეთ ტელეფონი გადამოწმებისთვის",
+  "check_phone_to_verification": "შეიყვანეთ ტელეფონზე მიღებული კოდი",
   "we_have_sent_a_verification_code_to": "ჩვენ გავაგზავნეთ დამადასტურებელი კოდი",
   "your_otp_will_be_expired_within": "და თქვენი OTP ვადა ამოიწურება",
   "resend_code_in": "კოდის ხელახლა გაგზავნა",

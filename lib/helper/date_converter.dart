@@ -299,21 +299,19 @@ class DateConverter {
     return DateFormat('yyyy-MM-dd HH:mm:ss').format(dateTime);
   }
 
-  static String convertTodayYesterdayDate(String createdAt) {
-    final DateTime createdDate = DateFormat('yyyy-MM-dd HH:mm:ss').parse(createdAt);
-    final DateTime now = DateTime.now();
-    final DateFormat formatter = DateFormat('dd MMM yyyy');
+  static String convertTodayYesterdayDate(String createdAt, {DateTime? now}) {
+    final createdDate = DateFormat('yyyy-MM-dd HH:mm:ss').parse(createdAt);
+    final current = now ?? DateTime.now();
+    final today = DateTime(current.year, current.month, current.day);
+    final yesterday = DateTime(current.year, current.month, current.day - 1);
+    final date = DateTime(createdDate.year, createdDate.month, createdDate.day);
 
-    if (createdDate.year == now.year && createdDate.month == now.month && createdDate.day == now.day) {
-      return 'Today';
-    }
+    if (date == today) return 'today'.tr;
+    if (date == yesterday) return 'yesterday'.tr;
 
-    final DateTime yesterday = now.subtract(const Duration(days: 1));
-    if (createdDate.year == yesterday.year && createdDate.month == yesterday.month && createdDate.day == yesterday.day) {
-      return 'Yesterday';
-    }
-
-    return formatter.format(createdDate);
+    final day = createdDate.day.toString().padLeft(2, '0');
+    final month = 'notification_month_${createdDate.month}'.tr;
+    return '$day $month ${createdDate.year}';
   }
 
   /// dateKey must be `yyyy-MM-dd` (e.g. as produced by [dateToDate]).

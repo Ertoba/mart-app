@@ -123,7 +123,7 @@ class OrderStatusHistorySheet extends StatelessWidget {
       ),
       _HistoryStep(
         label: 'preparing_item'.tr,
-        description: 'your_item_are_preparing'.tr,
+        description: orderPreparingHistoryKey(order.moduleType, orderType: order.orderType).tr,
         timestamp: _resolveOwnTimestamp(order.processing, 'processing', order),
       ),
       _HistoryStep(

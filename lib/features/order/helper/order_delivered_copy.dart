@@ -35,3 +35,22 @@ String orderDeliveredHistoryKey(String? moduleType, {String? orderType}) {
       return 'order_history_generic_delivered';
   }
 }
+
+/// A preparation preview should describe the order's own module.
+String orderPreparingHistoryKey(String? moduleType, {String? orderType}) {
+  if (orderType == 'parcel' || moduleType == 'parcel') {
+    return 'order_history_preparing_parcel';
+  }
+  switch (moduleType) {
+    case 'food':
+      return 'order_history_preparing_food';
+    case 'ecommerce':
+      return 'your_item_are_preparing';
+    case 'grocery':
+      return 'order_history_preparing_grocery';
+    case 'pharmacy':
+      return 'order_history_preparing_pharmacy';
+    default:
+      return 'order_history_preparing_generic';
+  }
+}

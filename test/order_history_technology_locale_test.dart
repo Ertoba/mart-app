@@ -32,6 +32,16 @@ const historyKeys = <String?, String>{
   'unknown': 'order_history_generic_delivered',
 };
 
+const preparingKeys = <String?, String>{
+  'ecommerce': 'your_item_are_preparing',
+  'food': 'order_history_preparing_food',
+  'grocery': 'order_history_preparing_grocery',
+  'pharmacy': 'order_history_preparing_pharmacy',
+  'parcel': 'order_history_preparing_parcel',
+  null: 'order_history_preparing_generic',
+  'unknown': 'order_history_preparing_generic',
+};
+
 void main() {
   final ka = language('ka');
   setUp(() {
@@ -41,9 +51,10 @@ void main() {
   tearDown(() => Get.reset());
 
   test('order history labels are localized for all supported languages', () {
-    expect(ka['order_handover'], 'შეკვეთა გადაეცა');
+    expect(ka['order_handover'], 'შეკვეთის გადაცემა');
     expect(ka['out_for_delivery'], 'მზად არის მიწოდებისთვის');
-    expect(ka['order_history_technology_delivered'], 'ისიამოვნეთ შენაძენით!');
+    expect(ka['order_history_technology_delivered'], 'ისიამოვნეთ თქვენი შეკვეთით!');
+    expect(ka['your_item_are_preparing'], 'თქვენი ნივთი მზადდება');
     for (final locale in ['ka', 'en', 'ru']) {
       expect(language(locale)['order_history_technology_delivered'], isNotEmpty);
     }
@@ -80,6 +91,9 @@ void main() {
       ));
       final expectedKey = historyKeys[moduleType]!;
       expect(orderDeliveredHistoryKey(moduleType), expectedKey);
+      final preparingKey = preparingKeys[moduleType]!;
+      expect(orderPreparingHistoryKey(moduleType), preparingKey);
+      expect(find.text(ka[preparingKey]!), findsOneWidget);
       expect(find.text(ka[expectedKey]!), findsOneWidget);
       if (moduleType != 'food') {
         expect(find.text(ka['will_enjoy_your_food']!), findsNothing);

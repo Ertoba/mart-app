@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:sixam_mart/features/order/domain/models/order_model.dart';
+import 'package:sixam_mart/features/order/helper/order_delivered_copy.dart';
 import 'package:sixam_mart/util/dimensions.dart';
 import 'package:sixam_mart/util/styles.dart';
 
@@ -107,9 +108,7 @@ class OrderStatusHistorySheet extends StatelessWidget {
     final happyPathSteps = [
       _HistoryStep(
         label: 'delivered'.tr,
-        description: order.moduleType == 'ecommerce'
-            ? 'order_history_technology_delivered'.tr
-            : 'will_enjoy_your_food'.tr,
+        description: orderDeliveredHistoryKey(order.moduleType, orderType: order.orderType).tr,
         timestamp: _resolveOwnTimestamp(order.delivered, 'delivered', order),
       ),
       _HistoryStep(

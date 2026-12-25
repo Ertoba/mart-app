@@ -27,7 +27,7 @@ class _OrderDetailsStatus extends StatelessWidget {
     //     appears at precisely the moment it used to.
     final bool isScheduledAhead = order.scheduled == 1 && order.scheduleAt != null
         && ongoing && !DateConverter.isBeforeTime(order.scheduleAt);
-    final _StatusContent content = _StatusContent.resolve(order.orderType, order.orderStatus);
+    final _StatusContent content = _StatusContent.resolve(order.orderType, order.orderStatus, order.moduleType);
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: Dimensions.paddingSizeDefault, vertical: Dimensions.paddingSizeLarge),
@@ -234,11 +234,11 @@ class _StatusContent {
   final String sentence;
   const _StatusContent({required this.title, required this.sentence});
 
-  static _StatusContent resolve(String? orderType, String? status) {
+  static _StatusContent resolve(String? orderType, String? status, String? moduleType) {
     if (orderType == 'parcel') {
       return _StatusContent(title: _parcelTitle(status), sentence: _parcelSentence(status));
     }
-    return _StatusContent(title: _StatusTitle.resolve(status), sentence: _StatusSentence.resolve(status));
+    return _StatusContent(title: _StatusTitle.resolve(status), sentence: _StatusSentence.resolve(status, moduleType));
   }
 
   static String _parcelTitle(String? status) {
@@ -269,7 +269,7 @@ class _StatusContent {
       case 'out_for_delivery':
         return 'your_parcel_is_on_the_way_to_the_destination'.tr;
       case 'delivered':
-        return 'reached_your_destination_thanks_for_choosing'.tr;
+        return orderDeliveredStatusKey(null, orderType: 'parcel').tr;
       case 'canceled':
         return 'your_delivery_request_has_been_cancelled'.tr;
       case 'failed':
@@ -288,7 +288,7 @@ class _StatusTitle {
 }
 
 class _StatusSentence {
-  static String resolve(String? status) {
+  static String resolve(String? status, String? moduleType) {
     switch (status) {
       case 'pending':
         return 'your_order_has_been_placed_waiting_for_confirmation'.tr;
@@ -300,7 +300,7 @@ class _StatusSentence {
       case 'picked_up':
         return 'order_picked_up_on_the_way'.tr;
       case 'delivered':
-        return 'enjoy_your_food'.tr;
+        return orderDeliveredStatusKey(moduleType).tr;
       case 'canceled':
       case 'failed':
         return 'order_cancelled'.tr;

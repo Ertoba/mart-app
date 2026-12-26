@@ -43,7 +43,7 @@ class Images {
   static const String profileBg = 'assets/image/profile_bg.png';
   static const String warning = 'assets/image/warning.png';
   static const String proPlanCrown = 'assets/image/pro_plan_crown.png';
-  static const String supportImage = 'assets/image/support_image.png';
+  static const String supportImage = 'assets/image/support_image.gif';
   static const String cashOnDelivery = 'assets/image/cash_on_delivery.png';
   static const String digitalPayment = 'assets/image/digital_payment.png';
   static const String route = 'assets/image/route.png';

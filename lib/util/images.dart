@@ -225,7 +225,7 @@ class Images {
   static const String addressUnselect = 'assets/image/address_unselect.png';
   static const String addressSelect = 'assets/image/address_select.png';
   static const String highlightIcon = 'assets/image/highlight_icon.png';
-  static const String languageBackground = 'assets/image/language_bg.png';
+  static const String languageBackground = 'assets/image/language_bg.gif';
   static const String chatSupport = 'assets/image/chat_support.png';
   static const String suggestionMessage = 'assets/image/suggestion_message.png';
   static const String otp = 'assets/image/otp.png';
